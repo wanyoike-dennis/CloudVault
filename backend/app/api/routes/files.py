@@ -200,6 +200,12 @@ def permanently_delete_file(
     file_id_value = str(stored_file.id)
     file_name = stored_file.original_name
 
+    # Delete the private object first. If storage deletion fails, the database
+    # record remains in the recycle bin so the operation can be retried.
+    # Object removal is idempotent, so a database commit failure can also be
+    # retried without requiring the object to exist again.
+    remove_stored_file(storage_key)
+
     db.delete(stored_file)
     db.add(ActivityLog(
         user_id=current_user.id,
@@ -209,9 +215,6 @@ def permanently_delete_file(
         details={"name": file_name},
     ))
     db.commit()
-
-    # Remove the private object only after the metadata transaction succeeds.
-    remove_stored_file(storage_key)
     return None
 
 

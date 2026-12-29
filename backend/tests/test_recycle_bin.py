@@ -64,12 +64,32 @@ class RecycleBinRouteTests(TestCase):
     ):
         owned_file.return_value = self.file
 
+        calls = []
+        remove_object.side_effect = lambda _key: calls.append("remove_object")
+        self.db.delete.side_effect = lambda _file: calls.append("delete_metadata")
+        self.db.commit.side_effect = lambda: calls.append("commit")
+
         result = permanently_delete_file(self.file.id, self.db, self.user)
 
         self.assertIsNone(result)
+        self.assertEqual(calls, ["remove_object", "delete_metadata", "commit"])
         self.db.delete.assert_called_once_with(self.file)
         self.db.commit.assert_called_once()
         remove_object.assert_called_once_with(self.file.storage_key)
         activity = self.db.add.call_args.args[0]
         self.assertIsInstance(activity, ActivityLog)
         self.assertEqual(activity.action, "file.permanently_deleted")
+
+    @patch("app.api.routes.files.remove_stored_file")
+    @patch("app.api.routes.files._owned_deleted_file")
+    def test_storage_failure_preserves_recycle_bin_record(
+        self, owned_file, remove_object
+    ):
+        owned_file.return_value = self.file
+        remove_object.side_effect = OSError("Storage is unavailable")
+
+        with self.assertRaises(OSError):
+            permanently_delete_file(self.file.id, self.db, self.user)
+
+        self.db.delete.assert_not_called()
+        self.db.commit.assert_not_called()

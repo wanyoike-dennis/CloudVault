@@ -54,8 +54,13 @@ class FileStorageTests(unittest.TestCase):
         stored_path = get_storage_path(storage_key)
 
         remove_stored_file(storage_key)
+        remove_stored_file(storage_key)
 
         self.assertFalse(stored_path.exists())
+
+    def test_remove_stored_file_rejects_unsafe_storage_key(self):
+        with self.assertRaises(ValueError):
+            remove_stored_file("../outside/file")
 
 
 if __name__ == "__main__":
