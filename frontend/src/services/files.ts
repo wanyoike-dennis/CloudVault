@@ -87,3 +87,57 @@ export async function getStorageUsage(): Promise<StorageUsage> {
   const response = await api.get<StorageUsage>("/storage/usage");
   return response.data;
 }
+
+
+export interface FileShare {
+  id: string;
+  file_id: string;
+  permission: "view";
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface CreatedFileShare extends FileShare {
+  share_url: string;
+}
+
+export interface SharedFile {
+  original_name: string;
+  mime_type: string | null;
+  size_bytes: number;
+  created_at: string;
+  download_url: string;
+}
+
+export async function createFileShare(
+  fileId: string,
+  expiresAt: string | null,
+): Promise<CreatedFileShare> {
+  const response = await api.post<CreatedFileShare>(`/files/${fileId}/shares`,
+    expiresAt ? { expires_at: expiresAt } : {},
+  );
+  return response.data;
+}
+
+export async function listFileShares(fileId: string): Promise<FileShare[]> {
+  const response = await api.get<FileShare[]>(`/files/${fileId}/shares`);
+  return response.data;
+}
+
+export async function revokeFileShare(fileId: string, shareId: string): Promise<FileShare> {
+  const response = await api.delete<FileShare>(`/files/${fileId}/shares/${shareId}`);
+  return response.data;
+}
+
+export async function getSharedFile(token: string): Promise<SharedFile> {
+  const response = await api.get<SharedFile>(`/shares/${encodeURIComponent(token)}`);
+  return response.data;
+}
+
+export async function downloadSharedFile(token: string): Promise<Blob> {
+  const response = await api.get<Blob>(`/shares/${encodeURIComponent(token)}/download`, {
+    responseType: "blob",
+  });
+  return response.data;
+}

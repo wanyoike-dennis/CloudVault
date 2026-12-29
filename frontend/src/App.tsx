@@ -4,12 +4,14 @@ import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
 import DashboardPage from "./pages/DashboardPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import SharedFilePage from "./pages/SharedFilePage";
 
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          <Route path="/share/:token" element={<SharedFilePage />} />
           <Route
             path="/login"
             element={
