@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from app.api.routes.files import (
     _owned_version,
     list_file_versions,
+    upload_file,
     restore_file_version,
     upload_file_version,
 )
@@ -38,6 +39,28 @@ class FileVersionRouteTests(TestCase):
             _owned_version(self.db, self.file.id, uuid4())
 
         self.assertEqual(error.exception.status_code, 404)
+
+    @patch("app.api.routes.files.save_upload", return_value=("initial/key", 12, "initial-checksum"))
+    def test_first_upload_creates_version_one(self, save_upload):
+        uploaded = SimpleNamespace(
+            filename="report.pdf",
+            file=io.BytesIO(b"initial bytes"),
+            content_type="application/pdf",
+        )
+
+        def assign_file_id():
+            self.db.add.call_args.args[0].id = self.file.id
+
+        self.db.flush.side_effect = assign_file_id
+        result = upload_file(uploaded, None, self.db, self.user)
+
+        self.assertEqual(result.current_version, 1)
+        version = self.db.add.call_args_list[1].args[0]
+        self.assertIsInstance(version, FileVersion)
+        self.assertEqual(version.version_number, 1)
+        self.assertEqual(version.storage_key, "initial/key")
+        self.db.commit.assert_called_once()
+        save_upload.assert_called_once()
 
     @patch("app.api.routes.files._owned_file")
     def test_list_versions_requires_file_ownership(self, owned_file):
