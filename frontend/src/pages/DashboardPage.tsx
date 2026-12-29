@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Cloud, Files, HardDrive, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -64,7 +65,7 @@ export default function DashboardPage() {
   );
 }
 
-function OverviewTile({ icon, label, detail }: { icon: React.ReactNode; label: string; detail: string }) {
+function OverviewTile({ icon, label, detail }: { icon: ReactNode; label: string; detail: string }) {
   return (
     <div className="rounded-2xl border border-white/[0.08] bg-[#101827] p-5">
       <div className="mb-5 flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-400/10 text-indigo-300">{icon}</div>
