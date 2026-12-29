@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
+
+from fastapi import HTTPException
 from uuid import uuid4
 
 from app.api.routes.bulk_files import (
@@ -58,7 +60,7 @@ class BulkFileRouteTests(TestCase):
         )
         get_folders.return_value = [folder]
         destination_id = uuid4()
-        self.db.scalar.return_value = SimpleNamespace(id=destination_id, parent_id=None)
+        self.db.scalar.side_effect = [SimpleNamespace(id=destination_id, parent_id=None), None]
 
         result = bulk_move_files(
             BulkMoveRequest(folder_ids=[folder_id], destination_folder_id=destination_id),
@@ -83,7 +85,7 @@ class BulkFileRouteTests(TestCase):
         get_folders.return_value = [folder]
         self.db.scalar.return_value = folder
 
-        with self.assertRaises(Exception) as error:
+        with self.assertRaises(HTTPException) as error:
             bulk_move_files(
                 BulkMoveRequest(folder_ids=[folder_id], destination_folder_id=folder_id),
                 self.db,
