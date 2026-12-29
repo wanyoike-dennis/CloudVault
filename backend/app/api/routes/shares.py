@@ -51,6 +51,7 @@ def _active_share(db: Session, token: str) -> tuple[FileShare, StoredFile]:
     now = datetime.now(timezone.utc)
     if (
         share is None
+        or share.permission != "view"
         or share.revoked_at is not None
         or (share.expires_at is not None and share.expires_at <= now)
     ):
