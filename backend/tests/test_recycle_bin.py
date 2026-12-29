@@ -93,3 +93,23 @@ class RecycleBinRouteTests(TestCase):
 
         self.db.delete.assert_not_called()
         self.db.commit.assert_not_called()
+
+    @patch("app.api.routes.files.remove_stored_file")
+    @patch("app.api.routes.files._owned_deleted_file")
+    def test_permanent_delete_removes_every_version_object(
+        self, owned_file, remove_object
+    ):
+        owned_file.return_value = self.file
+        old_version = SimpleNamespace(storage_key=f"{self.user.id}/{uuid4().hex}")
+        current_version = SimpleNamespace(storage_key=self.file.storage_key)
+        self.db.scalars.return_value.all.return_value = [old_version, current_version]
+
+        permanently_delete_file(self.file.id, self.db, self.user)
+
+        removed_keys = {call.args[0] for call in remove_object.call_args_list}
+        self.assertEqual(
+            removed_keys,
+            {self.file.storage_key, old_version.storage_key},
+        )
+        self.assertEqual(remove_object.call_count, 2)
+        self.db.delete.assert_called_once_with(self.file)
