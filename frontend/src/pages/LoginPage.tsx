@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Cloud, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -155,7 +155,7 @@ function Brand() {
   );
 }
 
-function Feature({ icon, title, detail }: { icon: React.ReactNode; title: string; detail: string }) {
+function Feature({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
   return (
     <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
       <div className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-400/10 text-indigo-300">{icon}</div>
