@@ -75,8 +75,6 @@ export default function DashboardPage() {
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
   const loadWorkspace = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
     try {
       const nextUsage = await getStorageUsage();
       setUsage(nextUsage);
@@ -93,6 +91,7 @@ export default function DashboardPage() {
         setFolders(nextFolders);
         setFiles(nextFiles);
       }
+      setError("");
     } catch (loadError) {
       setError(getErrorMessage(loadError));
     } finally {
