@@ -82,7 +82,8 @@ export default function DashboardPage() {
   ]);
   const currentFolderId = breadcrumbs[breadcrumbs.length - 1]?.id ?? null;
   const [folders, setFolders] = useState<CloudFolder[]>([]);
-  const [files, setFiles] = useState<StoredFile[]>([]);\n  const [sharedFiles, setSharedFiles] = useState<SharedWithMeFile[]>([]);
+  const [files, setFiles] = useState<StoredFile[]>([]);
+  const [sharedFiles, setSharedFiles] = useState<SharedWithMeFile[]>([]);
   const [usage, setUsage] = useState<StorageUsage>({ used_bytes: 0, file_count: 0 });
   const [isLoading, setIsLoading] = useState(true);
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
@@ -513,7 +514,34 @@ export default function DashboardPage() {
               <div className="flex items-center justify-center gap-3 px-6 py-16 text-sm text-slate-400">
                 <LoaderCircle size={18} className="animate-spin" /> Loading your files…
               </div>
-            ) : view === "shared" ? (\n              sharedFiles.length === 0 ? (\n                <div className="px-6 py-16 text-center">\n                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] text-indigo-200"><Users size={22} /></div>\n                  <h3 className="mt-4 text-sm font-semibold text-slate-200">Nothing shared with you yet</h3>\n                  <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">When someone shares a file with your CloudVault email, it will appear here.</p>\n                </div>\n              ) : (\n                <div>\n                  <div className="hidden grid-cols-[minmax(0,1fr)_130px_190px_130px] gap-4 border-b border-white/[0.06] bg-white/[0.02] px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:grid">\n                    <span>Name</span><span>Size</span><span>Shared by</span><span className="text-right">Actions</span>\n                  </div>\n                  <div className="divide-y divide-white/[0.05]">\n                    {sharedFiles.map((file) => (\n                      <div key={file.share_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_190px_130px] md:gap-4">\n                        <div className="flex min-w-0 items-center gap-3">\n                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-400/10 text-indigo-200"><File size={18} /></span>\n                          <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-200">{file.original_name}</p><p className="mt-0.5 truncate text-xs text-slate-500 md:hidden">{formatBytes(file.size_bytes)} · From {file.owner_name}</p></div>\n                        </div>\n                        <span className="hidden text-xs text-slate-400 md:block">{formatBytes(file.size_bytes)}</span>\n                        <span className="hidden min-w-0 text-xs text-slate-400 md:block"><span className="block truncate">{file.owner_name}</span><span className="mt-1 block truncate text-slate-500">{file.owner_email}</span></span>\n                        <div className="flex justify-end"><button type="button" onClick={() => void handleDownloadShared(file)} disabled={isBusy} title="Download shared file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button></div>\n                      </div>\n                    ))}\n                  </div>\n                </div>\n              )\n            ) : folders.length === 0 && files.length === 0 ? (
+            ) : view === "shared" ? (
+              sharedFiles.length === 0 ? (
+                <div className="px-6 py-16 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] text-indigo-200"><Users size={22} /></div>
+                  <h3 className="mt-4 text-sm font-semibold text-slate-200">Nothing shared with you yet</h3>
+                  <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">When someone shares a file with your CloudVault email, it will appear here.</p>
+                </div>
+              ) : (
+                <div>
+                  <div className="hidden grid-cols-[minmax(0,1fr)_130px_190px_130px] gap-4 border-b border-white/[0.06] bg-white/[0.02] px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:grid">
+                    <span>Name</span><span>Size</span><span>Shared by</span><span className="text-right">Actions</span>
+                  </div>
+                  <div className="divide-y divide-white/[0.05]">
+                    {sharedFiles.map((file) => (
+                      <div key={file.share_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_190px_130px] md:gap-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-400/10 text-indigo-200"><File size={18} /></span>
+                          <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-200">{file.original_name}</p><p className="mt-0.5 truncate text-xs text-slate-500 md:hidden">{formatBytes(file.size_bytes)} · From {file.owner_name}</p></div>
+                        </div>
+                        <span className="hidden text-xs text-slate-400 md:block">{formatBytes(file.size_bytes)}</span>
+                        <span className="hidden min-w-0 text-xs text-slate-400 md:block"><span className="block truncate">{file.owner_name}</span><span className="mt-1 block truncate text-slate-500">{file.owner_email}</span></span>
+                        <div className="flex justify-end"><button type="button" onClick={() => void handleDownloadShared(file)} disabled={isBusy} title="Download shared file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button></div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            ) : folders.length === 0 && files.length === 0 ? (
               <div className="px-6 py-16 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] text-indigo-200">
                   {view === "recycle" ? <Trash2 size={22} /> : <Cloud size={22} />}
