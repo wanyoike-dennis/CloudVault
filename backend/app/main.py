@@ -8,6 +8,7 @@ from app.api.routes.shares import files_router as file_shares_router
 from app.api.routes.shares import router as shares_router
 from app.api.routes.storage import router as storage_router
 from app.api.routes.starred import router as starred_router
+from app.api.routes.direct_shares import router as direct_shares_router
 from app.core.config import settings
 from app.database.session import check_database_connection
 
@@ -33,6 +34,7 @@ app.include_router(shares_router, prefix="/api/v1")
 app.include_router(folders_router, prefix="/api/v1")
 app.include_router(storage_router, prefix="/api/v1")
 app.include_router(starred_router, prefix="/api/v1")
+app.include_router(direct_shares_router, prefix="/api/v1")
 
 
 @app.get("/")
