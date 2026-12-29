@@ -528,13 +528,14 @@ export default function DashboardPage() {
                   </div>
                   <div className="divide-y divide-white/[0.05]">
                     {sharedFiles.map((file) => (
-                      <div key={file.share_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_190px_130px] md:gap-4">
+                      <div key={file.share_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_100px_150px_150px_100px] md:gap-4">
                         <div className="flex min-w-0 items-center gap-3">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-400/10 text-indigo-200"><File size={18} /></span>
                           <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-200">{file.original_name}</p><p className="mt-0.5 truncate text-xs text-slate-500 md:hidden">{formatBytes(file.size_bytes)} · From {file.owner_name} · {formatDate(file.shared_at)}</p></div>
                         </div>
                         <span className="hidden text-xs text-slate-400 md:block">{formatBytes(file.size_bytes)}</span>
                         <span className="hidden min-w-0 text-xs text-slate-400 md:block"><span className="block truncate">{file.owner_name}</span><span className="mt-1 block truncate text-slate-500">{file.owner_email}</span></span>
+                        <span className="hidden text-xs text-slate-400 md:block">{formatDate(file.shared_at)}</span>
                         <div className="flex justify-end"><button type="button" onClick={() => void handleDownloadShared(file)} disabled={isBusy} title="Download shared file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button></div>
                       </div>
                     ))}
