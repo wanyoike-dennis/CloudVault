@@ -72,10 +72,6 @@ export default function FilePreviewDialog({ file, onClose }: FilePreviewDialogPr
   useEffect(() => {
     let cancelled = false;
     let createdUrl = "";
-    setIsLoading(true);
-    setError("");
-    setTextContent("");
-    setObjectUrl("");
 
     void file.loadBlob().then(async (downloadedBlob) => {
       if (cancelled) return;
