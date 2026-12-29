@@ -15,10 +15,3 @@ class FileResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class StorageUsageResponse(BaseModel):
-    used_bytes: int
-    max_bytes: int
-    file_count: int
-    usage_percent: float
