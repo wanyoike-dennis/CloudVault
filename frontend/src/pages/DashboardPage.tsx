@@ -697,7 +697,7 @@ export default function DashboardPage() {
             </div>
 
 
-            {files.length > 0 && view !== "shared" && (
+            {files.length + folders.length > 0 && view !== "shared" && (
               <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] bg-[#0d1524] px-4 py-3 sm:px-5">
                 <label className="mr-2 inline-flex items-center gap-2 text-xs font-medium text-slate-300">
                   <input
