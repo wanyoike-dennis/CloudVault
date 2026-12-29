@@ -793,7 +793,7 @@ export default function DashboardPage() {
                   {folders.map((folder) => (
                     <div key={folder.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_170px_150px] md:gap-4">
                       <div className="flex min-w-0 items-center gap-3">
-                      <input type="checkbox" checked={selectedFolderIds.has(folder.id)} onChange={() => toggleFolderSelection(folder.id)} disabled={isBusy} aria-label={\`Select folder \${folder.name}\`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />
+                      <input type="checkbox" checked={selectedFolderIds.has(folder.id)} onChange={() => toggleFolderSelection(folder.id)} disabled={isBusy} aria-label={`Select folder ${folder.name}`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />
                       <button type="button" onClick={() => openFolder(folder)} className="flex min-w-0 items-center gap-3 text-left">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-400/10 text-amber-200"><Folder size={18} /></span>
                         <span className="min-w-0">
