@@ -20,7 +20,7 @@ router = APIRouter(prefix="/files/bulk", tags=["Files"])
 
 
 class BulkFileRequest(BaseModel):
-    file_ids: list[UUID] = Field(min_length=1, max_length=100)
+    file_ids: list[UUID] = Field(min_length=1, max_length=500)
 
 
 class BulkMoveRequest(BaseModel):
