@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user, get_db
 from app.core.config import settings
 from app.models import ActivityLog, Folder, StoredFile, User
-from app.schemas.file import FileResponse, StorageUsageResponse
+from app.schemas.file import FileResponse
 from app.services.file_storage import (
     UploadTooLargeError,
     get_storage_path,
@@ -123,32 +123,6 @@ def upload_file(
         remove_stored_file(storage_key)
         raise
     return stored_file
-
-
-@router.get("/storage-usage", response_model=StorageUsageResponse)
-def storage_usage(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    used_bytes = db.scalar(
-        select(func.coalesce(func.sum(StoredFile.size_bytes), 0)).where(
-            StoredFile.owner_id == current_user.id,
-            StoredFile.deleted_at.is_(None),
-        )
-    ) or 0
-    file_count = db.scalar(
-        select(func.count(StoredFile.id)).where(
-            StoredFile.owner_id == current_user.id,
-            StoredFile.deleted_at.is_(None),
-        )
-    ) or 0
-    maximum = settings.max_upload_size
-    return StorageUsageResponse(
-        used_bytes=used_bytes,
-        max_bytes=maximum,
-        file_count=file_count,
-        usage_percent=round(min(used_bytes / maximum * 100, 100), 2) if maximum else 0,
-    )
 
 
 @router.get("/{file_id}/download")
