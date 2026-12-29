@@ -270,7 +270,7 @@ export default function DashboardPage() {
       </header>
 
       <div className="mx-auto grid max-w-[1440px] gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="space-y-6">
+        <aside className="flex flex-col gap-6 lg:min-h-[calc(100vh-9rem)]">
           <div>
             <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
             <nav className="space-y-1">
@@ -291,6 +291,17 @@ export default function DashboardPage() {
             </nav>
           </div>
 
+          <div className="mt-auto rounded-xl border border-white/[0.08] bg-[#101827] p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                <HardDrive size={16} className="text-indigo-300" />
+                Storage
+              </div>
+              <span className="text-xs text-slate-500">{usage.file_count} files</span>
+            </div>
+            <p className="mt-3 text-lg font-semibold tracking-tight text-white">{formatBytes(usage.used_bytes)}</p>
+            <p className="mt-1 text-xs text-slate-500">Used by your stored files</p>
+          </div>
         </aside>
 
         <section className="min-w-0">
@@ -314,12 +325,6 @@ export default function DashboardPage() {
               )}
             </div>
           </div>
-          {view === "files" && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.07] py-3">
-              <div className="flex items-center gap-2 text-xs text-slate-400"><HardDrive size={15} className="text-indigo-300" /> Storage used <span className="font-medium text-slate-200">{formatBytes(usage.used_bytes)}</span></div>
-              <div className="flex items-center gap-4 text-xs text-slate-500"><span>{usage.file_count} files stored</span><span>{folders.length} folders here</span></div>
-            </div>
-          )}
 
           {error && (
             <div role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200">
