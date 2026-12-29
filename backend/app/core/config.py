@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     database_url: str
     storage_root: str = "../storage"
     max_upload_size: int = 104857600
+    frontend_base_url: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
         env_file=".env",
