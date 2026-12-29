@@ -108,6 +108,7 @@ export default function DashboardPage() {
   const [versioningFile, setVersioningFile] = useState<StoredFile | null>(null);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [selectedFileIds, setSelectedFileIds] = useState<Set<string>>(new Set());
+  const [selectedFolderIds, setSelectedFolderIds] = useState<Set<string>>(new Set());
   const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false);
   const [moveFolders, setMoveFolders] = useState<CloudFolder[]>([]);
   const [destinationFolderId, setDestinationFolderId] = useState("");
@@ -294,6 +295,7 @@ export default function DashboardPage() {
 
   const openFolder = (folder: CloudFolder) => {
     setSelectedFileIds(new Set());
+    setSelectedFolderIds(new Set());
     setIsLoading(true);
     setView("files");
     setBreadcrumbs((current) => [...current, { id: folder.id, name: folder.name }]);
@@ -315,7 +317,10 @@ export default function DashboardPage() {
   };
 
 
-  const allFilesSelected = files.length > 0 && files.every((file) => selectedFileIds.has(file.id));
+  const selectedItemCount = selectedFileIds.size + selectedFolderIds.size;
+  const allItemsSelected = files.length + folders.length > 0
+    && files.every((file) => selectedFileIds.has(file.id))
+    && folders.every((folder) => selectedFolderIds.has(folder.id));
 
   const toggleFileSelection = (fileId: string) => {
     setSelectedFileIds((current) => {
@@ -326,12 +331,23 @@ export default function DashboardPage() {
     });
   };
 
-  const toggleAllFiles = () => {
-    setSelectedFileIds((current) => (
-      files.length > 0 && files.every((file) => current.has(file.id))
-        ? new Set<string>()
-        : new Set(files.map((file) => file.id))
-    ));
+  const toggleFolderSelection = (folderId: string) => {
+    setSelectedFolderIds((current) => {
+      const next = new Set(current);
+      if (next.has(folderId)) next.delete(folderId);
+      else next.add(folderId);
+      return next;
+    });
+  };
+
+  const toggleAllItems = () => {
+    if (allItemsSelected) {
+      setSelectedFileIds(new Set());
+      setSelectedFolderIds(new Set());
+    } else {
+      setSelectedFileIds(new Set(files.map((file) => file.id)));
+      setSelectedFolderIds(new Set(folders.map((folder) => folder.id)));
+    }
   };
 
   const handleBulkDownload = async () => {
@@ -374,13 +390,15 @@ export default function DashboardPage() {
   const handleBulkMove = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const fileIds = [...selectedFileIds];
-    if (fileIds.length === 0) return;
+    const folderIds = [...selectedFolderIds];
+    if (fileIds.length + folderIds.length === 0) return;
     setIsBusy(true);
     setError("");
     try {
-      await bulkMoveFiles(fileIds, destinationFolderId || null);
-      setNotice(`${fileIds.length} files moved successfully.`);
+      await bulkMoveFiles(fileIds, destinationFolderId || null, folderIds);
+      setNotice(`${fileIds.length + folderIds.length} selected items moved successfully.`);
       setSelectedFileIds(new Set());
+      setSelectedFolderIds(new Set());
       setIsMoveDialogOpen(false);
       await loadWorkspace();
     } catch (actionError) {
@@ -678,15 +696,15 @@ export default function DashboardPage() {
                 <label className="mr-2 inline-flex items-center gap-2 text-xs font-medium text-slate-300">
                   <input
                     type="checkbox"
-                    checked={allFilesSelected}
-                    onChange={toggleAllFiles}
+                    checked={allItemsSelected}
+                    onChange={toggleAllItems}
                     disabled={isBusy}
                     className="h-4 w-4 rounded border-white/20 bg-[#0b1220] accent-indigo-500"
                   />
                   Select all
                 </label>
-                <span className="mr-auto text-xs text-slate-500">{selectedFileIds.size} selected</span>
-                {selectedFileIds.size > 0 && (
+                <span className="mr-auto text-xs text-slate-500">{selectedItemCount} selected</span>
+                {selectedItemCount > 0 && (
                   <>
                     {view === "recycle" ? (
                       <>
@@ -699,18 +717,18 @@ export default function DashboardPage() {
                       </>
                     ) : (
                       <>
-                        <button type="button" onClick={() => void handleBulkDownload()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.06] disabled:opacity-50">
-                          <Download size={14} /> Download
-                        </button>
+                        {selectedFileIds.size > 0 && <button type="button" onClick={() => void handleBulkDownload()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.06] disabled:opacity-50">
+                          <Download size={14} /> Download files
+                        </button>}
                         <button type="button" onClick={() => void openBulkMoveDialog()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.06] disabled:opacity-50">
                           <FolderInput size={14} /> Move
                         </button>
-                        <button type="button" onClick={() => void handleBulkDelete()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/20 px-3 py-2 text-xs font-medium text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">
+                        {selectedFileIds.size > 0 && selectedFolderIds.size === 0 && <button type="button" onClick={() => void handleBulkDelete()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/20 px-3 py-2 text-xs font-medium text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">
                           <Trash2 size={14} /> Move to bin
-                        </button>
+                        </button>}
                       </>
                     )}
-                    <button type="button" onClick={() => setSelectedFileIds(new Set())} disabled={isBusy} aria-label="Clear selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
+                    <button type="button" onClick={() => { setSelectedFileIds(new Set()); setSelectedFolderIds(new Set()); }} disabled={isBusy} aria-label="Clear selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
                       <X size={15} />
                     </button>
                   </>
@@ -768,6 +786,8 @@ export default function DashboardPage() {
                 <div className="divide-y divide-white/[0.05]">
                   {folders.map((folder) => (
                     <div key={folder.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_170px_150px] md:gap-4">
+                      <div className="flex min-w-0 items-center gap-3">
+                      <input type="checkbox" checked={selectedFolderIds.has(folder.id)} onChange={() => toggleFolderSelection(folder.id)} disabled={isBusy} aria-label={\`Select folder \${folder.name}\`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />
                       <button type="button" onClick={() => openFolder(folder)} className="flex min-w-0 items-center gap-3 text-left">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-400/10 text-amber-200"><Folder size={18} /></span>
                         <span className="min-w-0">
@@ -775,6 +795,7 @@ export default function DashboardPage() {
                           <span className="mt-0.5 block text-xs text-slate-500 md:hidden">Folder · {formatDate(folder.updated_at)}</span>
                         </span>
                       </button>
+                    </div>
                       <span className="hidden text-xs text-slate-500 md:block">—</span>
                       <span className="hidden text-xs text-slate-400 md:block">{formatDate(folder.updated_at)}</span>
                       <span className="flex justify-end">
@@ -827,7 +848,7 @@ export default function DashboardPage() {
             <div className="mb-4 flex items-start justify-between gap-4">
               <div>
                 <h2 id="bulk-move-title" className="text-base font-semibold text-white">Move selected files</h2>
-                <p className="mt-1 text-xs text-slate-400">Choose a destination folder for {selectedFileIds.size} selected files.</p>
+                <p className="mt-1 text-xs text-slate-400">Choose a destination for {selectedItemCount} selected items.</p>
               </div>
               <button type="button" onClick={() => setIsMoveDialogOpen(false)} aria-label="Close move dialog" className="rounded-lg p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-white"><X size={18} /></button>
             </div>
@@ -840,7 +861,7 @@ export default function DashboardPage() {
             </select>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setIsMoveDialogOpen(false)} className="rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-white/[0.05] hover:text-white">Cancel</button>
-              <button type="submit" disabled={isBusy || selectedFileIds.size === 0} className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-400 disabled:opacity-50">Move files</button>
+              <button type="submit" disabled={isBusy || selectedItemCount === 0} className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-400 disabled:opacity-50">Move items</button>
             </div>
           </form>
         </div>
