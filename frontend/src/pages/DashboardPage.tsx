@@ -547,9 +547,9 @@ export default function DashboardPage() {
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] text-indigo-200">
                   {view === "recycle" ? <Trash2 size={22} /> : <Cloud size={22} />}
                 </div>
-                <h3 className="mt-4 text-sm font-semibold text-slate-200">{view === "recycle" ? "Recycle bin is empty" : view === "starred" ? "No starred files yet" : view === "recent" ? "No recent files yet" : view === "shared" ? "Nothing shared with you yet" : view === "search" ? "No matching files or folders" : "No files here yet"}</h3>
+                <h3 className="mt-4 text-sm font-semibold text-slate-200">{view === "recycle" ? "Recycle bin is empty" : view === "starred" ? "No starred files yet" : view === "recent" ? "No recent files yet" : view === "search" ? "No matching files or folders" : "No files here yet"}</h3>
                 <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">
-                  {view === "recycle" ? "Files you move to the recycle bin will appear here." : view === "starred" ? "Use the star action on a file to keep it close at hand." : view === "recent" ? "Files you upload or modify will appear here." : view === "shared" ? "Files shared with your CloudVault account will appear here." : view === "search" ? "Try a different search term." : "Upload a file or create a folder to start building your cloud library."}
+                  {view === "recycle" ? "Files you move to the recycle bin will appear here." : view === "starred" ? "Use the star action on a file to keep it close at hand." : view === "recent" ? "Files you upload or modify will appear here." : view === "search" ? "Try a different search term." : "Upload a file or create a folder to start building your cloud library."}
                 </p>
               </div>
             ) : (
