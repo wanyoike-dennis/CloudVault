@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -56,7 +57,7 @@ def share_file_with_user(
 ):
     stored_file = _owned_active_file(db, file_id, current_user.id)
     email = data.email.strip().lower()
-    if "@" not in email or email.startswith("@") or email.endswith("@"):
+    if re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email) is None:
         raise HTTPException(status_code=422, detail="Enter a valid email address")
 
     recipient = db.scalar(
