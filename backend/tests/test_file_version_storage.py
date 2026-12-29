@@ -1,3 +1,4 @@
+import hashlib
 import io
 import tempfile
 import unittest
@@ -22,20 +23,18 @@ class FileVersionStorageTests(unittest.TestCase):
 
     def test_copy_stored_file_creates_an_independent_identical_object(self):
         owner_id = uuid4()
-        original_key, _, _ = save_upload(owner_id, io.BytesIO(b"version one"))
+        content = b"version one"
+        original_key, _, _ = save_upload(owner_id, io.BytesIO(content))
 
         copied_key, copied_size, copied_checksum = copy_stored_file(
             owner_id, original_key
         )
 
         self.assertNotEqual(copied_key, original_key)
-        self.assertEqual(get_storage_path(copied_key).read_bytes(), b"version one")
-        self.assertEqual(get_storage_path(original_key).read_bytes(), b"version one")
-        self.assertEqual(copied_size, len(b"version one"))
-        self.assertEqual(
-            copied_checksum,
-            "b5b8f0e6b9f5f1b91f4f6f1f1d55a5f6f7f7f6d2f5d3e2c1d8b0a9f6e7c5d4a3",
-        ) if False else self.assertEqual(copied_size, 11)
+        self.assertEqual(get_storage_path(copied_key).read_bytes(), content)
+        self.assertEqual(get_storage_path(original_key).read_bytes(), content)
+        self.assertEqual(copied_size, len(content))
+        self.assertEqual(copied_checksum, hashlib.sha256(content).hexdigest())
 
 
 if __name__ == "__main__":
