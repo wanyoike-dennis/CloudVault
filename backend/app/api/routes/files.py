@@ -44,6 +44,19 @@ def _owned_file(db: Session, file_id: UUID, owner_id: UUID) -> StoredFile:
     return stored_file
 
 
+def _owned_deleted_file(db: Session, file_id: UUID, owner_id: UUID) -> StoredFile:
+    stored_file = db.scalar(
+        select(StoredFile).where(
+            StoredFile.id == file_id,
+            StoredFile.owner_id == owner_id,
+            StoredFile.deleted_at.is_not(None),
+        )
+    )
+    if stored_file is None:
+        raise HTTPException(status_code=404, detail="Deleted file not found")
+    return stored_file
+
+
 @router.get("", response_model=list[FileResponse])
 def list_files(
     folder_id: UUID | None = Query(default=None),
@@ -66,6 +79,18 @@ def list_files(
         StoredFile.folder_id == folder_id,
     )
     return db.scalars(query.order_by(StoredFile.created_at.desc())).all()
+
+
+@router.get("/recycle-bin", response_model=list[FileResponse])
+def list_recycle_bin(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = select(StoredFile).where(
+        StoredFile.owner_id == current_user.id,
+        StoredFile.deleted_at.is_not(None),
+    )
+    return db.scalars(query.order_by(StoredFile.deleted_at.desc())).all()
 
 
 @router.post("/upload", response_model=FileResponse, status_code=status.HTTP_201_CREATED)
@@ -142,6 +167,52 @@ def download_file(
         filename=stored_file.original_name,
         media_type=stored_file.mime_type or "application/octet-stream",
     )
+
+
+@router.post("/{file_id}/restore", response_model=FileResponse)
+def restore_file(
+    file_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    stored_file = _owned_deleted_file(db, file_id, current_user.id)
+    stored_file.deleted_at = None
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        action="file.restored",
+        resource_type="file",
+        resource_id=str(stored_file.id),
+        details={"name": stored_file.original_name},
+    ))
+    db.commit()
+    db.refresh(stored_file)
+    return stored_file
+
+
+@router.delete("/{file_id}/permanent", status_code=status.HTTP_204_NO_CONTENT)
+def permanently_delete_file(
+    file_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    stored_file = _owned_deleted_file(db, file_id, current_user.id)
+    storage_key = stored_file.storage_key
+    file_id_value = str(stored_file.id)
+    file_name = stored_file.original_name
+
+    db.delete(stored_file)
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        action="file.permanently_deleted",
+        resource_type="file",
+        resource_id=file_id_value,
+        details={"name": file_name},
+    ))
+    db.commit()
+
+    # Remove the private object only after the metadata transaction succeeds.
+    remove_stored_file(storage_key)
+    return None
 
 
 @router.delete("/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
