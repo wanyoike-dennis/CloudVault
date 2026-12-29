@@ -270,7 +270,7 @@ export default function DashboardPage() {
       </header>
 
       <div className="mx-auto grid max-w-[1440px] gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="space-y-6">
+        <aside className="flex flex-col gap-6 lg:min-h-[calc(100vh-9rem)]">
           <div>
             <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
             <nav className="space-y-1">
@@ -291,54 +291,39 @@ export default function DashboardPage() {
             </nav>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.08] bg-[#101827] p-4">
-            <div className="flex items-center gap-2 text-slate-300">
-              <HardDrive size={17} className="text-indigo-300" />
-              <span className="text-sm font-medium">Storage</span>
+          <div className="mt-auto rounded-xl border border-white/[0.08] bg-[#101827] p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                <HardDrive size={16} className="text-indigo-300" />
+                Storage
+              </div>
+              <span className="text-xs text-slate-500">{usage.file_count} files</span>
             </div>
-            <p className="mt-4 text-2xl font-semibold tracking-tight">{formatBytes(usage.used_bytes)}</p>
-            <p className="mt-1 text-xs text-slate-500">Used by {usage.file_count} active {usage.file_count === 1 ? "file" : "files"}</p>
-            <p className="mt-3 text-[11px] leading-5 text-slate-500">Usage reflects files currently in your library. No storage quota is configured yet.</p>
+            <p className="mt-3 text-lg font-semibold tracking-tight text-white">{formatBytes(usage.used_bytes)}</p>
+            <p className="mt-1 text-xs text-slate-500">Used by your stored files</p>
           </div>
         </aside>
 
         <section className="min-w-0">
-          <div className="mb-7 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">Your workspace</p>
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                {view === "recycle" ? "Recycle bin" : `Good to see you, ${user?.full_name.split(" ")[0] ?? "there"}.`}
-              </h1>
-              <p className="mt-2 text-sm text-slate-400">
-                {view === "recycle" ? "Restore files or permanently remove them from your storage." : "Keep your files organized and accessible in one place."}
-              </p>
+              <p className="text-xs font-medium text-indigo-300">{view === "recycle" ? "STORAGE" : "YOUR WORKSPACE"}</p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{view === "recycle" ? "Recycle bin" : "My files"}</h1>
+              <p className="mt-1 text-sm text-slate-400">{view === "recycle" ? "Restore deleted files or permanently remove them." : "Organize, access and manage your stored files."}</p>
             </div>
-            {view === "files" && (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreatingFolder(true)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.05]"
-                >
-                  <FolderPlus size={16} /> New folder
-                </button>
-                <button
-                  type="button"
-                  onClick={() => uploadInputRef.current?.click()}
-                  disabled={isBusy}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <Upload size={16} /> Upload files
-                </button>
-                <input
-                  ref={uploadInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={handleUpload}
-                />
-              </div>
-            )}
+            <div className="flex shrink-0 items-center gap-2">
+              {view === "files" && (
+                <>
+                  <button type="button" onClick={() => setIsCreatingFolder(true)} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.07]">
+                    <FolderPlus size={16} /> New folder
+                  </button>
+                  <button type="button" onClick={() => uploadInputRef.current?.click()} disabled={isBusy} className="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50">
+                    <Upload size={16} /> Upload
+                  </button>
+                  <input ref={uploadInputRef} type="file" multiple className="hidden" onChange={handleUpload} />
+                </>
+              )}
+            </div>
           </div>
 
           {error && (
@@ -393,8 +378,8 @@ export default function DashboardPage() {
           <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101827]">
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
               <div>
-                <h2 className="text-sm font-semibold text-slate-200">{view === "recycle" ? "Deleted files" : "Files and folders"}</h2>
-                <p className="mt-1 text-xs text-slate-500">{view === "recycle" ? `${files.length} items` : `${folders.length + files.length} items in this folder`}</p>
+                <h2 className="text-sm font-semibold text-slate-200">{view === "recycle" ? "Deleted files" : "All items"}</h2>
+                <p className="mt-1 text-xs text-slate-500">{view === "recycle" ? `${files.length} items` : `${folders.length + files.length} items`}</p>
               </div>
               <button
                 type="button"
@@ -425,44 +410,56 @@ export default function DashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-white/[0.05]">
-                {folders.map((folder) => (
-                  <button
-                    type="button"
-                    key={folder.id}
-                    onClick={() => openFolder(folder)}
-                    className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-white/[0.035]"
-                  >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/10 text-amber-200"><Folder size={18} /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-slate-200">{folder.name}</span>
-                      <span className="mt-1 block text-xs text-slate-500">Folder · Updated {formatDate(folder.updated_at)}</span>
-                    </span>
-                    <ChevronRight size={16} className="text-slate-600" />
-                  </button>
-                ))}
-                {files.map((file) => (
-                  <div key={file.id} className="flex items-center gap-3 px-5 py-4 transition hover:bg-white/[0.02]">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-400/10 text-indigo-200"><File size={18} /></span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-slate-200">{file.original_name}</p>
-                      <p className="mt-1 text-xs text-slate-500">{formatBytes(file.size_bytes)} · {formatDate(view === "recycle" && file.deleted_at ? file.deleted_at : file.created_at)}</p>
+              <div>
+                <div className="hidden grid-cols-[minmax(0,1fr)_130px_170px_150px] gap-4 border-b border-white/[0.06] bg-white/[0.02] px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:grid">
+                  <span>Name</span><span>Size</span><span>Last modified</span><span className="text-right">Actions</span>
+                </div>
+                <div className="divide-y divide-white/[0.05]">
+                  {folders.map((folder) => (
+                    <div key={folder.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_170px_150px] md:gap-4">
+                      <button type="button" onClick={() => openFolder(folder)} className="flex min-w-0 items-center gap-3 text-left">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-400/10 text-amber-200"><Folder size={18} /></span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-slate-200 group-hover:text-white">{folder.name}</span>
+                          <span className="mt-0.5 block text-xs text-slate-500 md:hidden">Folder · {formatDate(folder.updated_at)}</span>
+                        </span>
+                      </button>
+                      <span className="hidden text-xs text-slate-500 md:block">—</span>
+                      <span className="hidden text-xs text-slate-400 md:block">{formatDate(folder.updated_at)}</span>
+                      <span className="flex justify-end">
+                        <button type="button" onClick={() => openFolder(folder)} aria-label={`Open ${folder.name}`} className="rounded-lg p-2 text-slate-500 transition hover:bg-white/[0.06] hover:text-white"><ChevronRight size={16} /></button>
+                      </span>
                     </div>
-                    {view === "recycle" ? (
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button type="button" onClick={() => void handleRestore(file)} disabled={isBusy} title="Restore file" aria-label={`Restore ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-emerald-400/10 hover:text-emerald-200 disabled:opacity-50"><RotateCcw size={16} /></button>
-                        <button type="button" onClick={() => void handlePermanentDelete(file)} disabled={isBusy} title="Permanently delete" aria-label={`Permanently delete ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-rose-400/10 hover:text-rose-200 disabled:opacity-50"><Trash2 size={16} /></button>
+                  ))}
+                  {files.map((file) => (
+                    <div key={file.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_170px_150px] md:gap-4">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-400/10 text-indigo-200"><File size={18} /></span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-200 group-hover:text-white">{file.original_name}</p>
+                          <p className="mt-0.5 truncate text-xs text-slate-500 md:hidden">{formatBytes(file.size_bytes)} · {formatDate(view === "recycle" && file.deleted_at ? file.deleted_at : file.updated_at)}</p>
+                        </div>
                       </div>
-                    ) : (
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button type="button" onClick={() => setVersioningFile(file)} disabled={isBusy} title="Version history" aria-label={`Version history for ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><History size={16} /></button>
-                        <button type="button" onClick={() => setSharingFile(file)} disabled={isBusy} title="Share file" aria-label={`Share ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><Share2 size={16} /></button>
-                        <button type="button" onClick={() => void handleDownload(file)} disabled={isBusy} title="Download file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button>
-                        <button type="button" onClick={() => void handleMoveToRecycleBin(file)} disabled={isBusy} title="Move to recycle bin" aria-label={`Move ${file.original_name} to recycle bin`} className="rounded-lg p-2 text-slate-400 hover:bg-rose-400/10 hover:text-rose-200 disabled:opacity-50"><Trash2 size={16} /></button>
+                      <span className="hidden text-xs text-slate-400 md:block">{formatBytes(file.size_bytes)}</span>
+                      <span className="hidden text-xs text-slate-400 md:block">{formatDate(view === "recycle" && file.deleted_at ? file.deleted_at : file.updated_at)}</span>
+                      <div className="flex shrink-0 items-center justify-end gap-0.5">
+                        {view === "recycle" ? (
+                          <>
+                            <button type="button" onClick={() => void handleRestore(file)} disabled={isBusy} title="Restore file" aria-label={`Restore ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-emerald-400/10 hover:text-emerald-200 disabled:opacity-50"><RotateCcw size={16} /></button>
+                            <button type="button" onClick={() => void handlePermanentDelete(file)} disabled={isBusy} title="Permanently delete" aria-label={`Permanently delete ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-rose-400/10 hover:text-rose-200 disabled:opacity-50"><Trash2 size={16} /></button>
+                          </>
+                        ) : (
+                          <>
+                            <button type="button" onClick={() => setVersioningFile(file)} disabled={isBusy} title="Version history" aria-label={`Version history for ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><History size={16} /></button>
+                            <button type="button" onClick={() => setSharingFile(file)} disabled={isBusy} title="Share file" aria-label={`Share ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><Share2 size={16} /></button>
+                            <button type="button" onClick={() => void handleDownload(file)} disabled={isBusy} title="Download file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button>
+                            <button type="button" onClick={() => void handleMoveToRecycleBin(file)} disabled={isBusy} title="Move to recycle bin" aria-label={`Move ${file.original_name} to recycle bin`} className="rounded-lg p-2 text-slate-400 hover:bg-rose-400/10 hover:text-rose-200 disabled:opacity-50"><Trash2 size={16} /></button>
+                          </>
+                        )}
                       </div>
-                    )}
-                  </div>
-                ))}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
