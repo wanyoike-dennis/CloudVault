@@ -29,6 +29,7 @@ class ShareTokenTests(TestCase):
     def test_revoked_share_is_not_accessible(self):
         share = SimpleNamespace(
             token_hash=_hash_token("a-valid-long-share-token"),
+            permission="view",
             revoked_at=datetime.now(timezone.utc),
             expires_at=None,
             file_id=uuid4(),
@@ -45,6 +46,7 @@ class ShareTokenTests(TestCase):
     def test_expired_share_is_not_accessible(self):
         share = SimpleNamespace(
             token_hash=_hash_token("a-valid-long-share-token"),
+            permission="view",
             revoked_at=None,
             expires_at=datetime.now(timezone.utc) - timedelta(minutes=1),
             file_id=uuid4(),
