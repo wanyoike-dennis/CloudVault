@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Cloud, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { getApiErrorMessage } from "../services/errors";
 
 interface LocationState {
