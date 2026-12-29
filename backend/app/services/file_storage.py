@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 from uuid import UUID, uuid4
 
@@ -22,13 +22,26 @@ def storage_root() -> Path:
 
 
 def _safe_storage_path(storage_key: str) -> Path:
-    parts = Path(storage_key).parts
-    if len(parts) != 2 or any(part in {"", ".", ".."} for part in parts):
+    # Storage keys are generated in POSIX form so their interpretation is
+    # consistent across Windows and Unix. Backslashes are rejected because
+    # Windows treats them as path separators.
+    if "\\" in storage_key:
         raise ValueError("Invalid storage key")
 
-    root = storage_root()
-    target = (root / parts[0] / parts[1]).resolve()
-    if root not in target.parents:
+    key_path = PurePosixPath(storage_key)
+    parts = key_path.parts
+    if (
+        key_path.is_absolute()
+        or len(parts) != 2
+        or any(part in {"", ".", ".."} for part in parts)
+    ):
+        raise ValueError("Invalid storage key")
+
+    # Resolve both sides before comparing. This is important when storage_root
+    # is mocked in tests or supplied through a relative/junction-based path.
+    root = storage_root().resolve()
+    target = (root.joinpath(*parts)).resolve()
+    if not target.is_relative_to(root):
         raise ValueError("Storage key resolves outside the storage directory")
     return target
 
