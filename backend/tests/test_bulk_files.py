@@ -47,6 +47,52 @@ class BulkFileRouteTests(TestCase):
         self.assertIsInstance(activity, ActivityLog)
         self.assertEqual(activity.action, "file.moved")
 
+    @patch("app.api.routes.bulk_files._get_folders")
+    def test_bulk_move_updates_selected_folder_parent(self, get_folders):
+        folder_id = uuid4()
+        folder = SimpleNamespace(
+            id=folder_id,
+            owner_id=self.user.id,
+            parent_id=None,
+            name="Archive",
+        )
+        get_folders.return_value = [folder]
+        destination_id = uuid4()
+        self.db.scalar.return_value = SimpleNamespace(id=destination_id, parent_id=None)
+
+        result = bulk_move_files(
+            BulkMoveRequest(folder_ids=[folder_id], destination_folder_id=destination_id),
+            self.db,
+            self.user,
+        )
+
+        self.assertEqual(result, {"updated_count": 1, "files_moved": 0, "folders_moved": 1})
+        self.assertEqual(folder.parent_id, destination_id)
+        self.assertEqual(self.db.add.call_args.args[0].action, "folder.moved")
+        self.db.commit.assert_called_once()
+
+    @patch("app.api.routes.bulk_files._get_folders")
+    def test_bulk_move_rejects_moving_folder_into_itself(self, get_folders):
+        folder_id = uuid4()
+        folder = SimpleNamespace(
+            id=folder_id,
+            owner_id=self.user.id,
+            parent_id=None,
+            name="Archive",
+        )
+        get_folders.return_value = [folder]
+        self.db.scalar.return_value = folder
+
+        with self.assertRaises(Exception) as error:
+            bulk_move_files(
+                BulkMoveRequest(folder_ids=[folder_id], destination_folder_id=folder_id),
+                self.db,
+                self.user,
+            )
+
+        self.assertEqual(error.exception.status_code, 409)
+        self.db.commit.assert_not_called()
+
     @patch("app.api.routes.bulk_files._get_files")
     def test_bulk_delete_moves_every_selected_file_to_recycle_bin(self, get_files):
         get_files.return_value = [self.file]
