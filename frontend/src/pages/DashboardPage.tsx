@@ -392,7 +392,7 @@ export default function DashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => changeView("recycle")
+                onClick={() => changeView("recycle")}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === "recycle" ? "bg-indigo-500/15 font-medium text-indigo-200" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
               >
                 <Trash2 size={17} /> Recycle bin
