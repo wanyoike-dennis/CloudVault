@@ -100,7 +100,14 @@ export default function DashboardPage() {
   }, [currentFolderId, view]);
 
   useEffect(() => {
-    void loadWorkspace();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) return loadWorkspace();
+      return undefined;
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadWorkspace]);
 
   const handleCreateFolder = async (event: FormEvent<HTMLFormElement>) => {
@@ -211,14 +218,17 @@ export default function DashboardPage() {
   };
 
   const openFolder = (folder: CloudFolder) => {
+    setIsLoading(true);
     setBreadcrumbs((current) => [...current, { id: folder.id, name: folder.name }]);
   };
 
   const navigateToBreadcrumb = (index: number) => {
+    setIsLoading(true);
     setBreadcrumbs((current) => current.slice(0, index + 1));
   };
 
   const changeView = (nextView: WorkspaceView) => {
+    setIsLoading(true);
     setView(nextView);
     setNotice("");
     setError("");
