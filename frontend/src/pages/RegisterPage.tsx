@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Cloud, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import api from "../services/api";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { getApiErrorMessage } from "../services/errors";
 
 export default function RegisterPage() {
