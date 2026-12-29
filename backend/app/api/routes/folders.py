@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -12,7 +13,7 @@ router = APIRouter(prefix="/folders", tags=["Folders"])
 
 @router.get("", response_model=list[FolderResponse])
 def list_folders(
-    parent_id: str | None = None,
+    parent_id: UUID | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -20,20 +21,15 @@ def list_folders(
     if parent_id is None:
         query = query.where(Folder.parent_id.is_(None))
     else:
-        from uuid import UUID
-        try:
-            parsed_parent_id = UUID(parent_id)
-        except ValueError:
-            raise HTTPException(status_code=422, detail="Invalid parent folder ID")
         parent = db.scalar(
             select(Folder).where(
-                Folder.id == parsed_parent_id,
+                Folder.id == parent_id,
                 Folder.owner_id == current_user.id,
             )
         )
         if parent is None:
             raise HTTPException(status_code=404, detail="Folder not found")
-        query = query.where(Folder.parent_id == parsed_parent_id)
+        query = query.where(Folder.parent_id == parent_id)
 
     return db.scalars(query.order_by(Folder.name.asc())).all()
 
