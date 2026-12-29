@@ -306,6 +306,7 @@ export default function DashboardPage() {
   const navigateToBreadcrumb = (index: number) => {
     setSelectedFileIds(new Set());
     setSelectedFolderIds(new Set());
+    setIsSelectionMode(false);
     setIsLoading(true);
     setBreadcrumbs((current) => current.slice(0, index + 1));
   };
@@ -313,6 +314,7 @@ export default function DashboardPage() {
   const changeView = (nextView: WorkspaceView) => {
     setSelectedFileIds(new Set());
     setSelectedFolderIds(new Set());
+    setIsSelectionMode(false);
     setIsLoading(true);
     setView(nextView);
     setNotice("");
@@ -403,6 +405,7 @@ export default function DashboardPage() {
       setNotice(`${fileIds.length + folderIds.length} selected items moved successfully.`);
       setSelectedFileIds(new Set());
       setSelectedFolderIds(new Set());
+      setIsSelectionMode(false);
       setIsMoveDialogOpen(false);
       await loadWorkspace();
     } catch (actionError) {
@@ -423,6 +426,7 @@ export default function DashboardPage() {
       setNotice(`${fileIds.length} files moved to the recycle bin.`);
       setSelectedFileIds(new Set());
       setSelectedFolderIds(new Set());
+      setIsSelectionMode(false);
       await loadWorkspace();
     } catch (actionError) {
       setError(getErrorMessage(actionError));
@@ -441,6 +445,7 @@ export default function DashboardPage() {
       setNotice(`${fileIds.length} files restored.`);
       setSelectedFileIds(new Set());
       setSelectedFolderIds(new Set());
+      setIsSelectionMode(false);
       await loadWorkspace();
     } catch (actionError) {
       setError(getErrorMessage(actionError));
@@ -460,6 +465,7 @@ export default function DashboardPage() {
       setNotice(`${fileIds.length} files permanently deleted.`);
       setSelectedFileIds(new Set());
       setSelectedFolderIds(new Set());
+      setIsSelectionMode(false);
       await loadWorkspace();
     } catch (actionError) {
       setError(getErrorMessage(actionError));
@@ -485,6 +491,7 @@ export default function DashboardPage() {
     if (!searchQuery.trim()) return;
     setSelectedFileIds(new Set());
     setSelectedFolderIds(new Set());
+    setIsSelectionMode(false);
     setIsLoading(true);
     setView("search");
     setNotice("");
