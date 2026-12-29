@@ -11,6 +11,7 @@ class FileResponse(BaseModel):
     mime_type: str | None
     size_bytes: int
     checksum: str | None
+    deleted_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
