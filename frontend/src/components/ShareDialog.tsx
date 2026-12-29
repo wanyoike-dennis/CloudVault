@@ -127,7 +127,7 @@ export default function ShareDialog({ file, onClose }: ShareDialogProps) {
           <div>
             <label htmlFor="share-expiry" className="mb-2 block text-xs font-medium text-slate-300">Link expiration <span className="font-normal text-slate-500">(optional)</span></label>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input id="share-expiry" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} min={new Date(Date.now() + 60000).toISOString().slice(0, 16)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-indigo-400/60" />
+              <input id="share-expiry" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-indigo-400/60" />
               <button type="button" onClick={() => void handleCreate()} disabled={isCreating} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 disabled:opacity-60">
                 {isCreating ? <LoaderCircle size={16} className="animate-spin" /> : <Link2 size={16} />}
                 Create link
