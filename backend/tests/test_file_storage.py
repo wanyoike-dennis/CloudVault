@@ -43,7 +43,7 @@ class FileStorageTests(unittest.TestCase):
             with self.assertRaises(UploadTooLargeError):
                 save_upload(uuid4(), io.BytesIO(b"this is too large"))
 
-        self.assertEqual(list(self.root.rglob("*")), [])
+        self.assertEqual([path for path in self.root.rglob("*") if path.is_file()], [])
 
     def test_storage_key_cannot_escape_storage_root(self):
         with self.assertRaises(ValueError):

@@ -85,9 +85,9 @@ def upload_file(
         if folder is None:
             raise HTTPException(status_code=404, detail="Folder not found")
 
-    original_name = _clean_filename(file.filename)
     storage_key = None
     try:
+        original_name = _clean_filename(file.filename)
         storage_key, size_bytes, checksum = save_upload(current_user.id, file.file)
     except UploadTooLargeError:
         raise HTTPException(
