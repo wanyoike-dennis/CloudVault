@@ -19,6 +19,7 @@ import {
   Trash2,
   Upload,
   UserRound,
+  Users,
 } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import ShareDialog from "../components/ShareDialog";
@@ -35,16 +36,19 @@ import {
   restoreFile,
   uploadFile,
   listRecentFiles,
+  listSharedWithMe,
+  downloadSharedWithMe,
   listStarredFiles,
   searchWorkspace,
   starFile,
   unstarFile,
   type Folder as CloudFolder,
   type StoredFile,
+  type SharedWithMeFile,
   type StorageUsage,
 } from "../services/files";
 
-type WorkspaceView = "files" | "recycle" | "starred" | "recent" | "search";
+type WorkspaceView = "files" | "recycle" | "starred" | "recent" | "search" | "shared";
 type Breadcrumb = { id: string | null; name: string };
 
 function formatBytes(bytes: number): string {
@@ -78,7 +82,7 @@ export default function DashboardPage() {
   ]);
   const currentFolderId = breadcrumbs[breadcrumbs.length - 1]?.id ?? null;
   const [folders, setFolders] = useState<CloudFolder[]>([]);
-  const [files, setFiles] = useState<StoredFile[]>([]);
+  const [files, setFiles] = useState<StoredFile[]>([]);\n  const [sharedFiles, setSharedFiles] = useState<SharedWithMeFile[]>([]);
   const [usage, setUsage] = useState<StorageUsage>({ used_bytes: 0, file_count: 0 });
   const [isLoading, setIsLoading] = useState(true);
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
@@ -107,6 +111,10 @@ export default function DashboardPage() {
         setFolders([]);
       } else if (view === "recent") {
         setFiles(await listRecentFiles());
+        setFolders([]);
+      } else if (view === "shared") {
+        setSharedFiles(await listSharedWithMe());
+        setFiles([]);
         setFolders([]);
       } else if (view === "search" && searchQuery.trim()) {
         const results = await searchWorkspace(searchQuery.trim());
@@ -179,6 +187,26 @@ export default function DashboardPage() {
     } finally {
       setIsBusy(false);
       event.target.value = "";
+    }
+  };
+
+  const handleDownloadShared = async (file: SharedWithMeFile) => {
+    setIsBusy(true);
+    setError("");
+    try {
+      const blob = await downloadSharedWithMe(file.share_id);
+      const objectUrl = window.URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = file.original_name;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+    } catch (downloadError) {
+      setError(getErrorMessage(downloadError));
+    } finally {
+      setIsBusy(false);
     }
   };
 
@@ -356,7 +384,14 @@ export default function DashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => changeView("recycle")}
+                onClick={() => changeView("shared")}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === "shared" ? "bg-indigo-500/15 font-medium text-indigo-200" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
+              >
+                <Users size={17} /> Shared with me
+              </button>
+              <button
+                type="button"
+                onClick={() => changeView("recycle")
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === "recycle" ? "bg-indigo-500/15 font-medium text-indigo-200" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
               >
                 <Trash2 size={17} /> Recycle bin
@@ -380,9 +415,9 @@ export default function DashboardPage() {
         <section className="min-w-0">
           <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-medium text-indigo-300">{view === "recycle" ? "STORAGE" : view === "search" ? "SEARCH" : "YOUR WORKSPACE"}</p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{view === "recycle" ? "Recycle bin" : view === "starred" ? "Starred" : view === "recent" ? "Recent" : view === "search" ? "Search results" : "My files"}</h1>
-              <p className="mt-1 text-sm text-slate-400">{view === "recycle" ? "Restore deleted files or permanently remove them." : view === "starred" ? "Your bookmarked files, all in one place." : view === "recent" ? "Files you have uploaded or modified recently." : view === "search" ? `Matching files and folders for “${searchQuery}”.` : "Organize, access and manage your stored files."}</p>
+              <p className="text-xs font-medium text-indigo-300">{view === "recycle" ? "STORAGE" : view === "search" ? "SEARCH" : view === "shared" ? "COLLABORATION" : "YOUR WORKSPACE"}</p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{view === "recycle" ? "Recycle bin" : view === "starred" ? "Starred" : view === "recent" ? "Recent" : view === "shared" ? "Shared with me" : view === "search" ? "Search results" : "My files"}</h1>
+              <p className="mt-1 text-sm text-slate-400">{view === "recycle" ? "Restore deleted files or permanently remove them." : view === "starred" ? "Your bookmarked files, all in one place." : view === "recent" ? "Files you have uploaded or modified recently." : view === "shared" ? "Files other CloudVault users have shared directly with you." : view === "search" ? `Matching files and folders for “${searchQuery}”.` : "Organize, access and manage your stored files."}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {view === "files" && (
@@ -457,8 +492,8 @@ export default function DashboardPage() {
           <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101827]">
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
               <div>
-                <h2 className="text-sm font-semibold text-slate-200">{view === "recycle" ? "Deleted files" : view === "starred" ? "Starred files" : view === "recent" ? "Recently modified" : view === "search" ? "Search matches" : "All items"}</h2>
-                <p className="mt-1 text-xs text-slate-500">{`${folders.length + files.length} items`}</p>
+                <h2 className="text-sm font-semibold text-slate-200">{view === "recycle" ? "Deleted files" : view === "starred" ? "Starred files" : view === "recent" ? "Recently modified" : view === "shared" ? "Files shared with you" : view === "search" ? "Search matches" : "All items"}</h2>
+                <p className="mt-1 text-xs text-slate-500">{`${(view === "shared" ? sharedFiles.length : folders.length + files.length)} items`}</p>
               </div>
               <button
                 type="button"
@@ -478,14 +513,14 @@ export default function DashboardPage() {
               <div className="flex items-center justify-center gap-3 px-6 py-16 text-sm text-slate-400">
                 <LoaderCircle size={18} className="animate-spin" /> Loading your files…
               </div>
-            ) : folders.length === 0 && files.length === 0 ? (
+            ) : view === "shared" ? (\n              sharedFiles.length === 0 ? (\n                <div className="px-6 py-16 text-center">\n                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] text-indigo-200"><Users size={22} /></div>\n                  <h3 className="mt-4 text-sm font-semibold text-slate-200">Nothing shared with you yet</h3>\n                  <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">When someone shares a file with your CloudVault email, it will appear here.</p>\n                </div>\n              ) : (\n                <div>\n                  <div className="hidden grid-cols-[minmax(0,1fr)_130px_190px_130px] gap-4 border-b border-white/[0.06] bg-white/[0.02] px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:grid">\n                    <span>Name</span><span>Size</span><span>Shared by</span><span className="text-right">Actions</span>\n                  </div>\n                  <div className="divide-y divide-white/[0.05]">\n                    {sharedFiles.map((file) => (\n                      <div key={file.share_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_190px_130px] md:gap-4">\n                        <div className="flex min-w-0 items-center gap-3">\n                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-400/10 text-indigo-200"><File size={18} /></span>\n                          <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-200">{file.original_name}</p><p className="mt-0.5 truncate text-xs text-slate-500 md:hidden">{formatBytes(file.size_bytes)} · From {file.owner_name}</p></div>\n                        </div>\n                        <span className="hidden text-xs text-slate-400 md:block">{formatBytes(file.size_bytes)}</span>\n                        <span className="hidden min-w-0 text-xs text-slate-400 md:block"><span className="block truncate">{file.owner_name}</span><span className="mt-1 block truncate text-slate-500">{file.owner_email}</span></span>\n                        <div className="flex justify-end"><button type="button" onClick={() => void handleDownloadShared(file)} disabled={isBusy} title="Download shared file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button></div>\n                      </div>\n                    ))}\n                  </div>\n                </div>\n              )\n            ) : folders.length === 0 && files.length === 0 ? (
               <div className="px-6 py-16 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] text-indigo-200">
                   {view === "recycle" ? <Trash2 size={22} /> : <Cloud size={22} />}
                 </div>
-                <h3 className="mt-4 text-sm font-semibold text-slate-200">{view === "recycle" ? "Recycle bin is empty" : view === "starred" ? "No starred files yet" : view === "recent" ? "No recent files yet" : view === "search" ? "No matching files or folders" : "No files here yet"}</h3>
+                <h3 className="mt-4 text-sm font-semibold text-slate-200">{view === "recycle" ? "Recycle bin is empty" : view === "starred" ? "No starred files yet" : view === "recent" ? "No recent files yet" : view === "shared" ? "Nothing shared with you yet" : view === "search" ? "No matching files or folders" : "No files here yet"}</h3>
                 <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">
-                  {view === "recycle" ? "Files you move to the recycle bin will appear here." : view === "starred" ? "Use the star action on a file to keep it close at hand." : view === "recent" ? "Files you upload or modify will appear here." : view === "search" ? "Try a different search term." : "Upload a file or create a folder to start building your cloud library."}
+                  {view === "recycle" ? "Files you move to the recycle bin will appear here." : view === "starred" ? "Use the star action on a file to keep it close at hand." : view === "recent" ? "Files you upload or modify will appear here." : view === "shared" ? "Files shared with your CloudVault account will appear here." : view === "search" ? "Try a different search term." : "Upload a file or create a folder to start building your cloud library."}
                 </p>
               </div>
             ) : (
