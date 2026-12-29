@@ -11,11 +11,13 @@ import {
   LoaderCircle,
   LogOut,
   RotateCcw,
+  Share2,
   Trash2,
   Upload,
   UserRound,
 } from "lucide-react";
 import { useAuth } from "../context/useAuth";
+import ShareDialog from "../components/ShareDialog";
 import {
   createFolder,
   downloadFile,
@@ -73,6 +75,7 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const uploadInputRef = useRef<HTMLInputElement>(null);
+  const [sharingFile, setSharingFile] = useState<StoredFile | null>(null);
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -449,6 +452,7 @@ export default function DashboardPage() {
                       </div>
                     ) : (
                       <div className="flex shrink-0 items-center gap-1">
+                        <button type="button" onClick={() => setSharingFile(file)} disabled={isBusy} title="Share file" aria-label={`Share ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><Share2 size={16} /></button>
                         <button type="button" onClick={() => void handleDownload(file)} disabled={isBusy} title="Download file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button>
                         <button type="button" onClick={() => void handleMoveToRecycleBin(file)} disabled={isBusy} title="Move to recycle bin" aria-label={`Move ${file.original_name} to recycle bin`} className="rounded-lg p-2 text-slate-400 hover:bg-rose-400/10 hover:text-rose-200 disabled:opacity-50"><Trash2 size={16} /></button>
                       </div>
@@ -461,6 +465,12 @@ export default function DashboardPage() {
           <p className="mt-4 text-center text-[11px] text-slate-600">Your files are private and only visible to your account.</p>
         </section>
       </div>
+      {sharingFile && (
+        <ShareDialog
+          file={sharingFile}
+          onClose={() => setSharingFile(null)}
+        />
+      )}
     </main>
   );
 }
