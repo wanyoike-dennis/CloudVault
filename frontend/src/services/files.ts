@@ -276,9 +276,11 @@ export async function listAllFolders(): Promise<Folder[]> {
 export async function bulkMoveFiles(
   fileIds: string[],
   destinationFolderId: string | null,
+  folderIds: string[] = [],
 ): Promise<void> {
   await api.post("/files/bulk/move", {
     file_ids: fileIds,
+    folder_ids: folderIds,
     destination_folder_id: destinationFolderId,
   });
 }
