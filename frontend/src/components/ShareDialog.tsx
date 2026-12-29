@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { Check, Copy, LoaderCircle, Link2, ShieldCheck, X } from "lucide-react";
+import { Check, Copy, LoaderCircle, Link2, Share2, ShieldCheck, X } from "lucide-react";
 import {
   createFileShare,
   listFileShares,
   revokeFileShare,
+  listDirectFileShares,
+  shareFileWithUser,
+  revokeDirectFileShare,
+  type DirectFileShare,
   type FileShare,
   type StoredFile,
 } from "../services/files";
@@ -30,6 +34,9 @@ function formatDate(value: string): string {
 
 export default function ShareDialog({ file, onClose }: ShareDialogProps) {
   const [shares, setShares] = useState<FileShare[]>([]);
+  const [directShares, setDirectShares] = useState<DirectFileShare[]>([]);
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [isSharingDirectly, setIsSharingDirectly] = useState(false);
   const [expiresAt, setExpiresAt] = useState("");
   const [createdUrl, setCreatedUrl] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -39,16 +46,59 @@ export default function ShareDialog({ file, onClose }: ShareDialogProps) {
   const [notice, setNotice] = useState("");
 
   const refreshShares = async () => {
-    const result = await listFileShares(file.id);
+    const [result, recipients] = await Promise.all([
+      listFileShares(file.id),
+      listDirectFileShares(file.id),
+    ]);
     setShares(result);
+    setDirectShares(recipients);
+  };
+
+  const handleShareWithUser = async () => {
+    const email = recipientEmail.trim();
+    if (!email) return;
+    setIsSharingDirectly(true);
+    setError("");
+    setNotice("");
+    try {
+      await shareFileWithUser(file.id, email);
+      setRecipientEmail("");
+      await refreshShares();
+      setNotice("File shared with the CloudVault user.");
+    } catch (shareError) {
+      setError(getErrorMessage(shareError));
+    } finally {
+      setIsSharingDirectly(false);
+    }
+  };
+
+  const handleRevokeDirectShare = async (share: DirectFileShare) => {
+    if (!window.confirm(`Remove ${share.recipient_email}'s access to this file?`)) return;
+    setRevokingId(share.id);
+    setError("");
+    try {
+      await revokeDirectFileShare(file.id, share.id);
+      await refreshShares();
+      setNotice("Recipient access revoked.");
+    } catch (revokeError) {
+      setError(getErrorMessage(revokeError));
+    } finally {
+      setRevokingId("");
+    }
   };
 
   useEffect(() => {
     let cancelled = false;
     void Promise.resolve().then(async () => {
       try {
-        const result = await listFileShares(file.id);
-        if (!cancelled) setShares(result);
+        const [result, recipients] = await Promise.all([
+          listFileShares(file.id),
+          listDirectFileShares(file.id),
+        ]);
+        if (!cancelled) {
+          setShares(result);
+          setDirectShares(recipients);
+        }
       } catch (loadError) {
         if (!cancelled) setError(getErrorMessage(loadError));
       } finally {
@@ -125,6 +175,54 @@ export default function ShareDialog({ file, onClose }: ShareDialogProps) {
           </div>
 
           <div>
+            <div className="mb-3">
+              <h3 className="text-sm font-semibold text-slate-200">Share with a CloudVault user</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Enter the email address on their CloudVault account. They will find this file in Shared with me.</p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="email"
+                value={recipientEmail}
+                onChange={(event) => setRecipientEmail(event.target.value)}
+                placeholder="name@example.com"
+                aria-label="Recipient email address"
+                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-indigo-400/60"
+              />
+              <button
+                type="button"
+                onClick={() => void handleShareWithUser()}
+                disabled={!recipientEmail.trim() || isSharingDirectly}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 disabled:opacity-50"
+              >
+                {isSharingDirectly ? <LoaderCircle size={16} className="animate-spin" /> : <Share2 size={16} />}
+                Share with user
+              </button>
+            </div>
+            {directShares.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {directShares.map((share) => (
+                  <div key={share.id} className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#0b1220] px-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-medium text-slate-200">{share.recipient_name}</p>
+                      <p className="truncate text-[11px] text-slate-500">{share.recipient_email} · {share.revoked_at ? "Access revoked" : "Can view and download"}</p>
+                    </div>
+                    {!share.revoked_at && (
+                      <button
+                        type="button"
+                        onClick={() => void handleRevokeDirectShare(share)}
+                        disabled={revokingId === share.id}
+                        className="shrink-0 rounded-lg px-2.5 py-2 text-xs font-medium text-rose-300 hover:bg-rose-400/10 disabled:opacity-50"
+                      >
+                        {revokingId === share.id ? "Revoking…" : "Revoke"}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-white/[0.07] pt-5">
             <label htmlFor="share-expiry" className="mb-2 block text-xs font-medium text-slate-300">Link expiration <span className="font-normal text-slate-500">(optional)</span></label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <input id="share-expiry" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-indigo-400/60" />
