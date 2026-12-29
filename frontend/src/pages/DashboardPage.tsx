@@ -382,7 +382,10 @@ export default function DashboardPage() {
               </div>
               <button
                 type="button"
-                onClick={() => void loadWorkspace()}
+                onClick={() => {
+                  setIsLoading(true);
+                  void loadWorkspace();
+                }}
                 disabled={isLoading || isBusy}
                 aria-label="Refresh files"
                 className="rounded-lg p-2 text-slate-400 transition hover:bg-white/[0.05] hover:text-white disabled:opacity-50"
