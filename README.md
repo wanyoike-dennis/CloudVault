@@ -100,14 +100,14 @@ Start this phase only after Phase 4 is complete and verified:
 - [x] Support optional link expiry.
 - [x] Store sharing tokens as hashes and validate access securely.
 
-### Phase 6 — File versioning **(current phase)**
+### Phase 6 — File versioning **(completed)**
 
-- [ ] Preserve the initial upload as version 1 and migrate existing files into version history.
-- [ ] Upload new versions while retaining previous file contents.
-- [ ] List and download historical versions.
-- [ ] Restore an older version as a new latest version without overwriting history.
-- [ ] Enforce file ownership for every version operation and record version activity.
-- [ ] Remove all stored version objects when a file is permanently deleted.
+- [x] Preserve the initial upload as version 1 and migrate existing files into version history.
+- [x] Upload new versions while retaining previous file contents.
+- [x] List and download historical versions.
+- [x] Restore an older version as a new latest version without overwriting history.
+- [x] Enforce file ownership for every version operation and record version activity.
+- [x] Remove all stored version objects when a file is permanently deleted.
 
 ## GitHub and implementation workflow
 
@@ -125,7 +125,7 @@ Follow this workflow for project changes:
 ## Scope control
 
 - The phase order above is deliberate: **Foundation → Database architecture → Authentication/security → File management → Sharing/collaboration → File versioning**.
-- The current priority is Phase 6 — File versioning. Keep changes within this phase and preserve the established architecture.
+- The six agreed implementation phases are complete. Do not add a new phase or expand project scope without explicitly agreeing on the next milestone first.
 - Do not introduce a replacement database, backend framework, frontend framework, or storage provider as an unapproved redesign.
 - Do not add unrelated features or alter agreed requirements just because they appear convenient during implementation.
 - If a genuine technical issue requires changing an agreed decision, explain the issue and obtain approval before changing the plan or implementation direction.
