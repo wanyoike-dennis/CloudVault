@@ -74,6 +74,10 @@ class ShareTokenTests(TestCase):
         owned_file.return_value = stored_file
         settings.frontend_base_url = "http://localhost:5173/"
         db = MagicMock()
+        def assign_database_defaults():
+            share = db.add.call_args.args[0]
+            share.id = uuid4()
+        db.flush.side_effect = assign_database_defaults
         db.refresh.side_effect = lambda share: setattr(
             share, "created_at", datetime.now(timezone.utc)
         )
