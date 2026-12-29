@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes.auth import router as auth_router
 from app.api.routes.files import router as files_router
 from app.api.routes.folders import router as folders_router
+from app.api.routes.shares import files_router as file_shares_router
+from app.api.routes.shares import router as shares_router
 from app.api.routes.storage import router as storage_router
 from app.database.session import check_database_connection
 
@@ -24,6 +26,8 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(files_router, prefix="/api/v1")
+app.include_router(file_shares_router, prefix="/api/v1")
+app.include_router(shares_router, prefix="/api/v1")
 app.include_router(folders_router, prefix="/api/v1")
 app.include_router(storage_router, prefix="/api/v1")
 
