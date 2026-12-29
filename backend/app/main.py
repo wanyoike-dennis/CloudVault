@@ -7,6 +7,7 @@ from app.api.routes.folders import router as folders_router
 from app.api.routes.shares import files_router as file_shares_router
 from app.api.routes.shares import router as shares_router
 from app.api.routes.storage import router as storage_router
+from app.core.config import settings
 from app.database.session import check_database_connection
 
 
@@ -18,7 +19,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[settings.frontend_base_url.rstrip("/")],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
