@@ -1,62 +1,50 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import api, { AUTH_TOKEN_KEY } from "../services/api";
-
-export interface User {
-  id: string;
-  full_name: string;
-  email: string;
-  is_active: boolean;
-  is_verified: boolean;
-  created_at: string;
-}
-
-interface LoginCredentials {
-  email: string;
-  password: string;
-}
-
-interface TokenResponse {
-  access_token: string;
-  token_type: string;
-}
-
-interface AuthContextValue {
-  user: User | null;
-  isLoading: boolean;
-  login: (credentials: LoginCredentials) => Promise<void>;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+import {
+  AuthContext,
+  type AuthContextValue,
+  type LoginCredentials,
+  type TokenResponse,
+  type User,
+} from "./auth-context";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(
+    () => Boolean(window.localStorage.getItem(AUTH_TOKEN_KEY)),
+  );
 
   useEffect(() => {
     const token = window.localStorage.getItem(AUTH_TOKEN_KEY);
 
     if (!token) {
-      setIsLoading(false);
       return;
     }
 
+    let isMounted = true;
+
     api
       .get<User>("/auth/me")
-      .then((response) => setUser(response.data))
+      .then((response) => {
+        if (isMounted) setUser(response.data);
+      })
       .catch(() => {
         window.localStorage.removeItem(AUTH_TOKEN_KEY);
-        setUser(null);
+        if (isMounted) setUser(null);
       })
-      .finally(() => setIsLoading(false));
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
@@ -78,20 +66,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(
+  const value = useMemo<AuthContextValue>(
     () => ({ user, isLoading, login, logout }),
     [user, isLoading, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside an AuthProvider");
-  }
-
-  return context;
 }
