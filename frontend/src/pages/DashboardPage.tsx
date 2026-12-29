@@ -25,7 +25,8 @@ import {
 import { useAuth } from "../context/useAuth";
 import ShareDialog from "../components/ShareDialog";
 import FileVersionsDialog from "../components/FileVersionsDialog";
-import FilePreviewDialog, { canPreviewFile, type PreviewFile } from "../components/FilePreviewDialog";
+import FilePreviewDialog from "../components/FilePreviewDialog";
+import { canPreviewFile, type PreviewFile } from "../utils/filePreview";
 import {
   createFolder,
   downloadFile,
