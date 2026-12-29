@@ -105,6 +105,54 @@ def list_files(
     return db.scalars(query.order_by(StoredFile.created_at.desc())).all()
 
 
+@router.get("/search")
+def search_workspace(
+    q: str = Query(min_length=1, max_length=255),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Search the authenticated user's active files and folders by name."""
+    term = f"%{q.strip()}%"
+    files = db.scalars(
+        select(StoredFile)
+        .where(
+            StoredFile.owner_id == current_user.id,
+            StoredFile.deleted_at.is_(None),
+            StoredFile.original_name.ilike(term),
+        )
+        .order_by(StoredFile.updated_at.desc())
+        .limit(100)
+    ).all()
+    folders = db.scalars(
+        select(Folder)
+        .where(
+            Folder.owner_id == current_user.id,
+            Folder.name.ilike(term),
+        )
+        .order_by(Folder.updated_at.desc())
+        .limit(100)
+    ).all()
+    return {"files": files, "folders": folders}
+
+
+@router.get("/recent", response_model=list[FileResponse])
+def list_recent_files(
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return the user's most recently uploaded or modified active files."""
+    return db.scalars(
+        select(StoredFile)
+        .where(
+            StoredFile.owner_id == current_user.id,
+            StoredFile.deleted_at.is_(None),
+        )
+        .order_by(StoredFile.updated_at.desc(), StoredFile.created_at.desc())
+        .limit(limit)
+    ).all()
+
+
 @router.get("/recycle-bin", response_model=list[FileResponse])
 def list_recycle_bin(
     db: Session = Depends(get_db),

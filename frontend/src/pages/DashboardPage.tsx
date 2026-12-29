@@ -12,7 +12,10 @@ import {
   LoaderCircle,
   LogOut,
   RotateCcw,
+  Search,
   Share2,
+  Star,
+  Clock3,
   Trash2,
   Upload,
   UserRound,
@@ -31,12 +34,17 @@ import {
   permanentlyDeleteFile,
   restoreFile,
   uploadFile,
+  listRecentFiles,
+  listStarredFiles,
+  searchWorkspace,
+  starFile,
+  unstarFile,
   type Folder as CloudFolder,
   type StoredFile,
   type StorageUsage,
 } from "../services/files";
 
-type WorkspaceView = "files" | "recycle";
+type WorkspaceView = "files" | "recycle" | "starred" | "recent" | "search";
 type Breadcrumb = { id: string | null; name: string };
 
 function formatBytes(bytes: number): string {
@@ -63,6 +71,8 @@ function getErrorMessage(error: unknown): string {
 export default function DashboardPage() {
   const { user, logout } = useAuth();
   const [view, setView] = useState<WorkspaceView>("files");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [starredIds, setStarredIds] = useState<Set<string>>(new Set());
   const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>([
     { id: null, name: "My files" },
   ]);
@@ -82,13 +92,26 @@ export default function DashboardPage() {
 
   const loadWorkspace = useCallback(async () => {
     try {
-      const nextUsage = await getStorageUsage();
+      const [nextUsage, starredFiles] = await Promise.all([
+        getStorageUsage(),
+        listStarredFiles(),
+      ]);
       setUsage(nextUsage);
+      setStarredIds(new Set(starredFiles.map((file) => file.id)));
 
       if (view === "recycle") {
-        const recycledFiles = await listRecycleBin();
-        setFiles(recycledFiles);
+        setFiles(await listRecycleBin());
         setFolders([]);
+      } else if (view === "starred") {
+        setFiles(starredFiles);
+        setFolders([]);
+      } else if (view === "recent") {
+        setFiles(await listRecentFiles());
+        setFolders([]);
+      } else if (view === "search" && searchQuery.trim()) {
+        const results = await searchWorkspace(searchQuery.trim());
+        setFiles(results.files);
+        setFolders(results.folders);
       } else {
         const [nextFolders, nextFiles] = await Promise.all([
           listFolders(currentFolderId),
@@ -103,7 +126,7 @@ export default function DashboardPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentFolderId, view]);
+  }, [currentFolderId, searchQuery, view]);
 
   useEffect(() => {
     let cancelled = false;
@@ -225,6 +248,7 @@ export default function DashboardPage() {
 
   const openFolder = (folder: CloudFolder) => {
     setIsLoading(true);
+    setView("files");
     setBreadcrumbs((current) => [...current, { id: folder.id, name: folder.name }]);
   };
 
@@ -238,6 +262,41 @@ export default function DashboardPage() {
     setView(nextView);
     setNotice("");
     setError("");
+    if (nextView === "files") setBreadcrumbs([{ id: null, name: "My files" }]);
+  };
+
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!searchQuery.trim()) return;
+    setIsLoading(true);
+    setView("search");
+    setNotice("");
+    setError("");
+  };
+
+  const handleToggleStar = async (file: StoredFile) => {
+    setIsBusy(true);
+    setError("");
+    try {
+      if (starredIds.has(file.id)) {
+        await unstarFile(file.id);
+        setStarredIds((current) => {
+          const next = new Set(current);
+          next.delete(file.id);
+          return next;
+        });
+        setNotice("Removed from starred files.");
+      } else {
+        await starFile(file.id);
+        setStarredIds((current) => new Set(current).add(file.id));
+        setNotice("Added to starred files.");
+      }
+      if (view === "starred") await loadWorkspace();
+    } catch (actionError) {
+      setError(getErrorMessage(actionError));
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   return (
@@ -283,6 +342,20 @@ export default function DashboardPage() {
               </button>
               <button
                 type="button"
+                onClick={() => changeView("recent")}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === "recent" ? "bg-indigo-500/15 font-medium text-indigo-200" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
+              >
+                <Clock3 size={17} /> Recent
+              </button>
+              <button
+                type="button"
+                onClick={() => changeView("starred")}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === "starred" ? "bg-indigo-500/15 font-medium text-indigo-200" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
+              >
+                <Star size={17} /> Starred
+              </button>
+              <button
+                type="button"
                 onClick={() => changeView("recycle")}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === "recycle" ? "bg-indigo-500/15 font-medium text-indigo-200" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
               >
@@ -307,9 +380,9 @@ export default function DashboardPage() {
         <section className="min-w-0">
           <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-medium text-indigo-300">{view === "recycle" ? "STORAGE" : "YOUR WORKSPACE"}</p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{view === "recycle" ? "Recycle bin" : "My files"}</h1>
-              <p className="mt-1 text-sm text-slate-400">{view === "recycle" ? "Restore deleted files or permanently remove them." : "Organize, access and manage your stored files."}</p>
+              <p className="text-xs font-medium text-indigo-300">{view === "recycle" ? "STORAGE" : view === "search" ? "SEARCH" : "YOUR WORKSPACE"}</p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{view === "recycle" ? "Recycle bin" : view === "starred" ? "Starred" : view === "recent" ? "Recent" : view === "search" ? "Search results" : "My files"}</h1>
+              <p className="mt-1 text-sm text-slate-400">{view === "recycle" ? "Restore deleted files or permanently remove them." : view === "starred" ? "Your bookmarked files, all in one place." : view === "recent" ? "Files you have uploaded or modified recently." : view === "search" ? `Matching files and folders for “${searchQuery}”.` : "Organize, access and manage your stored files."}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {view === "files" && (
@@ -325,6 +398,12 @@ export default function DashboardPage() {
               )}
             </div>
           </div>
+
+          <form onSubmit={handleSearch} className="mb-5 flex max-w-xl items-center gap-2 rounded-xl border border-white/10 bg-[#101827] px-3 py-2 focus-within:border-indigo-400/50">
+            <Search size={17} className="shrink-0 text-slate-500" />
+            <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search files and folders..." className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-500" />
+            <button type="submit" disabled={!searchQuery.trim()} className="rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400 disabled:opacity-40">Search</button>
+          </form>
 
           {error && (
             <div role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200">
@@ -378,8 +457,8 @@ export default function DashboardPage() {
           <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101827]">
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
               <div>
-                <h2 className="text-sm font-semibold text-slate-200">{view === "recycle" ? "Deleted files" : "All items"}</h2>
-                <p className="mt-1 text-xs text-slate-500">{view === "recycle" ? `${files.length} items` : `${folders.length + files.length} items`}</p>
+                <h2 className="text-sm font-semibold text-slate-200">{view === "recycle" ? "Deleted files" : view === "starred" ? "Starred files" : view === "recent" ? "Recently modified" : view === "search" ? "Search matches" : "All items"}</h2>
+                <p className="mt-1 text-xs text-slate-500">{`${folders.length + files.length} items`}</p>
               </div>
               <button
                 type="button"
@@ -404,9 +483,9 @@ export default function DashboardPage() {
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] text-indigo-200">
                   {view === "recycle" ? <Trash2 size={22} /> : <Cloud size={22} />}
                 </div>
-                <h3 className="mt-4 text-sm font-semibold text-slate-200">{view === "recycle" ? "Recycle bin is empty" : "No files here yet"}</h3>
+                <h3 className="mt-4 text-sm font-semibold text-slate-200">{view === "recycle" ? "Recycle bin is empty" : view === "starred" ? "No starred files yet" : view === "recent" ? "No recent files yet" : view === "search" ? "No matching files or folders" : "No files here yet"}</h3>
                 <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">
-                  {view === "recycle" ? "Files you move to the recycle bin will appear here." : "Upload a file or create a folder to start building your cloud library."}
+                  {view === "recycle" ? "Files you move to the recycle bin will appear here." : view === "starred" ? "Use the star action on a file to keep it close at hand." : view === "recent" ? "Files you upload or modify will appear here." : view === "search" ? "Try a different search term." : "Upload a file or create a folder to start building your cloud library."}
                 </p>
               </div>
             ) : (
@@ -450,6 +529,7 @@ export default function DashboardPage() {
                           </>
                         ) : (
                           <>
+                            <button type="button" onClick={() => void handleToggleStar(file)} disabled={isBusy} title={starredIds.has(file.id) ? "Remove from starred" : "Add to starred"} aria-label={starredIds.has(file.id) ? `Remove ${file.original_name} from starred` : `Star ${file.original_name}`} className={`rounded-lg p-2 transition disabled:opacity-50 ${starredIds.has(file.id) ? "text-amber-300 hover:bg-amber-400/10" : "text-slate-400 hover:bg-amber-400/10 hover:text-amber-200"}`}><Star size={16} fill={starredIds.has(file.id) ? "currentColor" : "none"} /></button>
                             <button type="button" onClick={() => setVersioningFile(file)} disabled={isBusy} title="Version history" aria-label={`Version history for ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><History size={16} /></button>
                             <button type="button" onClick={() => setSharingFile(file)} disabled={isBusy} title="Share file" aria-label={`Share ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><Share2 size={16} /></button>
                             <button type="button" onClick={() => void handleDownload(file)} disabled={isBusy} title="Download file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button>

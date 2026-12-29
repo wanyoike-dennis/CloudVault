@@ -182,3 +182,34 @@ export async function restoreFileVersion(fileId: string, versionId: string): Pro
   );
   return response.data;
 }
+
+export interface WorkspaceSearchResults {
+  files: StoredFile[];
+  folders: Folder[];
+}
+
+export async function searchWorkspace(query: string): Promise<WorkspaceSearchResults> {
+  const response = await api.get<WorkspaceSearchResults>("/files/search", {
+    params: { q: query },
+  });
+  return response.data;
+}
+
+export async function listRecentFiles(limit = 50): Promise<StoredFile[]> {
+  const response = await api.get<StoredFile[]>("/files/recent", { params: { limit } });
+  return response.data;
+}
+
+export async function listStarredFiles(): Promise<StoredFile[]> {
+  const response = await api.get<StoredFile[]>("/starred");
+  return response.data;
+}
+
+export async function starFile(fileId: string): Promise<StoredFile> {
+  const response = await api.post<StoredFile>(`/starred/${fileId}`);
+  return response.data;
+}
+
+export async function unstarFile(fileId: string): Promise<void> {
+  await api.delete(`/starred/${fileId}`);
+}
