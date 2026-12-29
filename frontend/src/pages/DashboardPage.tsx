@@ -248,6 +248,7 @@ export default function DashboardPage() {
 
   const openFolder = (folder: CloudFolder) => {
     setIsLoading(true);
+    setView("files");
     setBreadcrumbs((current) => [...current, { id: folder.id, name: folder.name }]);
   };
 
