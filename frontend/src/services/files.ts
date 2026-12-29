@@ -7,6 +7,7 @@ export interface StoredFile {
   mime_type: string | null;
   size_bytes: number;
   checksum: string | null;
+  current_version: number;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -139,5 +140,45 @@ export async function downloadSharedFile(token: string): Promise<Blob> {
   const response = await api.get<Blob>(`/shares/${encodeURIComponent(token)}/download`, {
     responseType: "blob",
   });
+  return response.data;
+}
+
+
+export interface FileVersion {
+  id: string;
+  file_id: string;
+  version_number: number;
+  mime_type: string | null;
+  size_bytes: number;
+  checksum: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export async function listFileVersions(fileId: string): Promise<FileVersion[]> {
+  const response = await api.get<FileVersion[]>(`/files/${fileId}/versions`);
+  return response.data;
+}
+
+export async function uploadFileVersion(fileId: string, file: File): Promise<FileVersion> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await api.post<FileVersion>(`/files/${fileId}/versions`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return response.data;
+}
+
+export async function downloadFileVersion(fileId: string, versionId: string): Promise<Blob> {
+  const response = await api.get<Blob>(`/files/${fileId}/versions/${versionId}/download`, {
+    responseType: "blob",
+  });
+  return response.data;
+}
+
+export async function restoreFileVersion(fileId: string, versionId: string): Promise<FileVersion> {
+  const response = await api.post<FileVersion>(
+    `/files/${fileId}/versions/${versionId}/restore`,
+  );
   return response.data;
 }

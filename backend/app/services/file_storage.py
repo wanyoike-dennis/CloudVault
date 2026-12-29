@@ -37,8 +37,6 @@ def _safe_storage_path(storage_key: str) -> Path:
     ):
         raise ValueError("Invalid storage key")
 
-    # Resolve both sides before comparing. This is important when storage_root
-    # is mocked in tests or supplied through a relative/junction-based path.
     root = storage_root().resolve()
     target = (root.joinpath(*parts)).resolve()
     if not target.is_relative_to(root):
@@ -64,6 +62,33 @@ def save_upload(owner_id: UUID, source: BinaryIO) -> tuple[str, int, str]:
                 total += len(chunk)
                 if total > settings.max_upload_size:
                     raise UploadTooLargeError
+                digest.update(chunk)
+                output.write(chunk)
+        temporary.replace(destination)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+    return storage_key, total, digest.hexdigest()
+
+
+def copy_stored_file(owner_id: UUID, source_storage_key: str) -> tuple[str, int, str]:
+    """Create an independent private copy of an existing stored version."""
+    source = get_storage_path(source_storage_key)
+    storage_key = f"{owner_id}/{uuid4().hex}"
+    destination = _safe_storage_path(storage_key)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(".uploading")
+    digest = hashlib.sha256()
+    total = 0
+
+    try:
+        with source.open("rb") as input_file, temporary.open("xb") as output:
+            while True:
+                chunk = input_file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
                 digest.update(chunk)
                 output.write(chunk)
         temporary.replace(destination)

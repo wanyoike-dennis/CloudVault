@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, get_db
 from app.core.config import settings
-from app.models import ActivityLog, Folder, StoredFile, User
-from app.schemas.file import FileResponse
+from app.models import ActivityLog, FileVersion, Folder, StoredFile, User
+from app.schemas.file import FileResponse, FileVersionResponse
 from app.services.file_storage import (
     UploadTooLargeError,
+    copy_stored_file,
     get_storage_path,
     remove_stored_file,
     save_upload,
@@ -55,6 +56,29 @@ def _owned_deleted_file(db: Session, file_id: UUID, owner_id: UUID) -> StoredFil
     if stored_file is None:
         raise HTTPException(status_code=404, detail="Deleted file not found")
     return stored_file
+
+
+def _owned_version(
+    db: Session, file_id: UUID, version_id: UUID
+) -> FileVersion:
+    version = db.scalar(
+        select(FileVersion).where(
+            FileVersion.id == version_id,
+            FileVersion.file_id == file_id,
+        )
+    )
+    if version is None:
+        raise HTTPException(status_code=404, detail="File version not found")
+    return version
+
+
+def _next_version_number(db: Session, file_id: UUID) -> int:
+    latest = db.scalar(
+        select(func.max(FileVersion.version_number)).where(
+            FileVersion.file_id == file_id
+        )
+    )
+    return (latest or 0) + 1
 
 
 @router.get("", response_model=list[FileResponse])
@@ -130,16 +154,28 @@ def upload_file(
         mime_type=file.content_type,
         size_bytes=size_bytes,
         checksum=checksum,
+        current_version=1,
     )
     db.add(stored_file)
     try:
         db.flush()
+        db.add(
+            FileVersion(
+                file_id=stored_file.id,
+                version_number=1,
+                storage_key=storage_key,
+                mime_type=file.content_type,
+                size_bytes=size_bytes,
+                checksum=checksum,
+                created_by=current_user.id,
+            )
+        )
         db.add(ActivityLog(
             user_id=current_user.id,
             action="file.uploaded",
             resource_type="file",
             resource_id=str(stored_file.id),
-            details={"name": original_name, "size_bytes": size_bytes},
+            details={"name": original_name, "size_bytes": size_bytes, "version": 1},
         ))
         db.commit()
         db.refresh(stored_file)
@@ -148,6 +184,153 @@ def upload_file(
         remove_stored_file(storage_key)
         raise
     return stored_file
+
+
+@router.get("/{file_id}/versions", response_model=list[FileVersionResponse])
+def list_file_versions(
+    file_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _owned_file(db, file_id, current_user.id)
+    return db.scalars(
+        select(FileVersion)
+        .where(FileVersion.file_id == file_id)
+        .order_by(FileVersion.version_number.desc())
+    ).all()
+
+
+@router.post(
+    "/{file_id}/versions",
+    response_model=FileVersionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_file_version(
+    file_id: UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    stored_file = _owned_file(db, file_id, current_user.id)
+    version_number = _next_version_number(db, stored_file.id)
+    storage_key = None
+    try:
+        storage_key, size_bytes, checksum = save_upload(current_user.id, file.file)
+    except UploadTooLargeError:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds the {settings.max_upload_size}-byte upload limit",
+        )
+    finally:
+        file.file.close()
+
+    version = FileVersion(
+        file_id=stored_file.id,
+        version_number=version_number,
+        storage_key=storage_key,
+        mime_type=file.content_type,
+        size_bytes=size_bytes,
+        checksum=checksum,
+        created_by=current_user.id,
+    )
+    stored_file.storage_key = storage_key
+    stored_file.mime_type = file.content_type
+    stored_file.size_bytes = size_bytes
+    stored_file.checksum = checksum
+    stored_file.current_version = version_number
+    db.add(version)
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        action="file.version_uploaded",
+        resource_type="file",
+        resource_id=str(stored_file.id),
+        details={"version": version_number, "size_bytes": size_bytes},
+    ))
+    try:
+        db.commit()
+        db.refresh(version)
+    except Exception:
+        db.rollback()
+        remove_stored_file(storage_key)
+        raise
+    return version
+
+
+@router.get("/{file_id}/versions/{version_id}/download")
+def download_file_version(
+    file_id: UUID,
+    version_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    stored_file = _owned_file(db, file_id, current_user.id)
+    version = _owned_version(db, stored_file.id, version_id)
+    try:
+        path = get_storage_path(version.storage_key)
+    except (ValueError, FileNotFoundError):
+        raise HTTPException(status_code=404, detail="Stored file version is unavailable")
+
+    return DownloadResponse(
+        path=path,
+        filename=stored_file.original_name,
+        media_type=version.mime_type or "application/octet-stream",
+    )
+
+
+@router.post(
+    "/{file_id}/versions/{version_id}/restore",
+    response_model=FileVersionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def restore_file_version(
+    file_id: UUID,
+    version_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    stored_file = _owned_file(db, file_id, current_user.id)
+    source_version = _owned_version(db, stored_file.id, version_id)
+    version_number = _next_version_number(db, stored_file.id)
+    try:
+        storage_key, size_bytes, checksum = copy_stored_file(
+            current_user.id, source_version.storage_key
+        )
+    except (ValueError, FileNotFoundError):
+        raise HTTPException(status_code=404, detail="Stored file version is unavailable")
+
+    restored_version = FileVersion(
+        file_id=stored_file.id,
+        version_number=version_number,
+        storage_key=storage_key,
+        mime_type=source_version.mime_type,
+        size_bytes=size_bytes,
+        checksum=checksum,
+        created_by=current_user.id,
+    )
+    stored_file.storage_key = storage_key
+    stored_file.mime_type = source_version.mime_type
+    stored_file.size_bytes = size_bytes
+    stored_file.checksum = checksum
+    stored_file.current_version = version_number
+    db.add(restored_version)
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        action="file.version_restored",
+        resource_type="file",
+        resource_id=str(stored_file.id),
+        details={
+            "restored_from_version": source_version.version_number,
+            "new_version": version_number,
+        },
+    ))
+    try:
+        db.commit()
+        db.refresh(restored_version)
+    except Exception:
+        db.rollback()
+        remove_stored_file(storage_key)
+        raise
+    return restored_version
 
 
 @router.get("/{file_id}/download")
@@ -196,15 +379,19 @@ def permanently_delete_file(
     current_user: User = Depends(get_current_user),
 ):
     stored_file = _owned_deleted_file(db, file_id, current_user.id)
-    storage_key = stored_file.storage_key
     file_id_value = str(stored_file.id)
     file_name = stored_file.original_name
 
-    # Delete the private object first. If storage deletion fails, the database
-    # record remains in the recycle bin so the operation can be retried.
-    # Object removal is idempotent, so a database commit failure can also be
-    # retried without requiring the object to exist again.
-    remove_stored_file(storage_key)
+    versions = db.scalars(
+        select(FileVersion).where(FileVersion.file_id == stored_file.id)
+    ).all()
+    storage_keys = {stored_file.storage_key}
+    storage_keys.update(version.storage_key for version in versions)
+
+    # Remove every private object before deleting metadata. Missing objects are
+    # safe to retry; a storage error leaves the database records in the bin.
+    for storage_key in storage_keys:
+        remove_stored_file(storage_key)
 
     db.delete(stored_file)
     db.add(ActivityLog(
@@ -212,7 +399,7 @@ def permanently_delete_file(
         action="file.permanently_deleted",
         resource_type="file",
         resource_id=file_id_value,
-        details={"name": file_name},
+        details={"name": file_name, "versions_deleted": len(versions)},
     ))
     db.commit()
     return None
