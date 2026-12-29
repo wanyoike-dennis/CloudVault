@@ -213,3 +213,50 @@ export async function starFile(fileId: string): Promise<StoredFile> {
 export async function unstarFile(fileId: string): Promise<void> {
   await api.delete(`/starred/${fileId}`);
 }
+
+export interface DirectFileShare {
+  id: string;
+  file_id: string;
+  recipient_email: string;
+  recipient_name: string;
+  created_at: string;
+  revoked_at: string | null;
+}
+
+export interface SharedWithMeFile {
+  share_id: string;
+  file_id: string;
+  original_name: string;
+  mime_type: string | null;
+  size_bytes: number;
+  current_version: number;
+  shared_at: string;
+  owner_email: string;
+  owner_name: string;
+}
+
+export async function shareFileWithUser(fileId: string, email: string): Promise<DirectFileShare> {
+  const response = await api.post<DirectFileShare>(`/files/${fileId}/recipients`, { email });
+  return response.data;
+}
+
+export async function listDirectFileShares(fileId: string): Promise<DirectFileShare[]> {
+  const response = await api.get<DirectFileShare[]>(`/files/${fileId}/recipients`);
+  return response.data;
+}
+
+export async function revokeDirectFileShare(fileId: string, shareId: string): Promise<void> {
+  await api.delete(`/files/${fileId}/recipients/${shareId}`);
+}
+
+export async function listSharedWithMe(): Promise<SharedWithMeFile[]> {
+  const response = await api.get<SharedWithMeFile[]>("/shared-with-me");
+  return response.data;
+}
+
+export async function downloadSharedWithMe(shareId: string): Promise<Blob> {
+  const response = await api.get<Blob>(`/shared-with-me/${shareId}/download`, {
+    responseType: "blob",
+  });
+  return response.data;
+}
