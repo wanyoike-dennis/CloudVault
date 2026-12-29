@@ -212,6 +212,7 @@ def upload_file_version(
     current_user: User = Depends(get_current_user),
 ):
     stored_file = _owned_file(db, file_id, current_user.id)
+    version_number = _next_version_number(db, stored_file.id)
     storage_key = None
     try:
         storage_key, size_bytes, checksum = save_upload(current_user.id, file.file)
@@ -223,7 +224,6 @@ def upload_file_version(
     finally:
         file.file.close()
 
-    version_number = _next_version_number(db, stored_file.id)
     version = FileVersion(
         file_id=stored_file.id,
         version_number=version_number,
@@ -290,6 +290,7 @@ def restore_file_version(
 ):
     stored_file = _owned_file(db, file_id, current_user.id)
     source_version = _owned_version(db, stored_file.id, version_id)
+    version_number = _next_version_number(db, stored_file.id)
     try:
         storage_key, size_bytes, checksum = copy_stored_file(
             current_user.id, source_version.storage_key
@@ -297,7 +298,6 @@ def restore_file_version(
     except (ValueError, FileNotFoundError):
         raise HTTPException(status_code=404, detail="Stored file version is unavailable")
 
-    version_number = _next_version_number(db, stored_file.id)
     restored_version = FileVersion(
         file_id=stored_file.id,
         version_number=version_number,
