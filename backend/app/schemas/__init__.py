@@ -3,6 +3,8 @@ from app.schemas.auth import (
     LoginRequest,
     TokenResponse,
 )
+from app.schemas.file import FileResponse
+from app.schemas.folder import FolderCreateRequest, FolderResponse
 from app.schemas.user import UserResponse
 
 __all__ = [
@@ -10,4 +12,7 @@ __all__ = [
     "LoginRequest",
     "TokenResponse",
     "UserResponse",
+    "FileResponse",
+    "FolderCreateRequest",
+    "FolderResponse",
 ]
