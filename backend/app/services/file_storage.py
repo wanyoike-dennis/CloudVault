@@ -82,7 +82,6 @@ def get_storage_path(storage_key: str) -> Path:
 
 
 def remove_stored_file(storage_key: str) -> None:
-    try:
-        get_storage_path(storage_key).unlink(missing_ok=True)
-    except (ValueError, FileNotFoundError):
-        return
+    """Remove a stored object; missing objects are safe to retry."""
+    path = _safe_storage_path(storage_key)
+    path.unlink(missing_ok=True)
