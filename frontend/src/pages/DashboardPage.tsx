@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Cloud,
   File,
+  Eye,
   Folder,
   FolderPlus,
   HardDrive,
@@ -24,6 +25,7 @@ import {
 import { useAuth } from "../context/useAuth";
 import ShareDialog from "../components/ShareDialog";
 import FileVersionsDialog from "../components/FileVersionsDialog";
+import FilePreviewDialog, { canPreviewFile, type PreviewFile } from "../components/FilePreviewDialog";
 import {
   createFolder,
   downloadFile,
@@ -94,6 +96,7 @@ export default function DashboardPage() {
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const [sharingFile, setSharingFile] = useState<StoredFile | null>(null);
   const [versioningFile, setVersioningFile] = useState<StoredFile | null>(null);
+  const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -536,7 +539,7 @@ export default function DashboardPage() {
                         <span className="hidden text-xs text-slate-400 md:block">{formatBytes(file.size_bytes)}</span>
                         <span className="hidden min-w-0 text-xs text-slate-400 md:block"><span className="block truncate">{file.owner_name}</span><span className="mt-1 block truncate text-slate-500">{file.owner_email}</span></span>
                         <span className="hidden text-xs text-slate-400 md:block">{formatDate(file.shared_at)}</span>
-                        <div className="flex justify-end"><button type="button" onClick={() => void handleDownloadShared(file)} disabled={isBusy} title="Download shared file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button></div>
+                        <div className="flex justify-end gap-0.5">{canPreviewFile(file) && <button type="button" onClick={() => setPreviewFile({ id: file.share_id, original_name: file.original_name, mime_type: file.mime_type, size_bytes: file.size_bytes, loadBlob: () => downloadSharedWithMe(file.share_id) })} title="Preview file" aria-label={`Preview ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200"><Eye size={16} /></button>}<button type="button" onClick={() => void handleDownloadShared(file)} disabled={isBusy} title="Download shared file" aria-label={`Download ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><ArrowDownToLine size={16} /></button></div>
                       </div>
                     ))}
                   </div>
@@ -593,6 +596,7 @@ export default function DashboardPage() {
                           </>
                         ) : (
                           <>
+                            {canPreviewFile(file) && <button type="button" onClick={() => setPreviewFile({ id: file.id, original_name: file.original_name, mime_type: file.mime_type, size_bytes: file.size_bytes, loadBlob: () => downloadFile(file.id) })} disabled={isBusy} title="Preview file" aria-label={`Preview ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><Eye size={16} /></button>}
                             <button type="button" onClick={() => void handleToggleStar(file)} disabled={isBusy} title={starredIds.has(file.id) ? "Remove from starred" : "Add to starred"} aria-label={starredIds.has(file.id) ? `Remove ${file.original_name} from starred` : `Star ${file.original_name}`} className={`rounded-lg p-2 transition disabled:opacity-50 ${starredIds.has(file.id) ? "text-amber-300 hover:bg-amber-400/10" : "text-slate-400 hover:bg-amber-400/10 hover:text-amber-200"}`}><Star size={16} fill={starredIds.has(file.id) ? "currentColor" : "none"} /></button>
                             <button type="button" onClick={() => setVersioningFile(file)} disabled={isBusy} title="Version history" aria-label={`Version history for ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><History size={16} /></button>
                             <button type="button" onClick={() => setSharingFile(file)} disabled={isBusy} title="Share file" aria-label={`Share ${file.original_name}`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-400/10 hover:text-indigo-200 disabled:opacity-50"><Share2 size={16} /></button>
@@ -610,6 +614,7 @@ export default function DashboardPage() {
           <p className="mt-4 text-center text-[11px] text-slate-600">Your files are private and only visible to your account.</p>
         </section>
       </div>
+      {previewFile && <FilePreviewDialog file={previewFile} onClose={() => setPreviewFile(null)} />}
       {sharingFile && (
         <ShareDialog
           file={sharingFile}
