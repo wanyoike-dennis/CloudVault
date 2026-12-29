@@ -1,52 +1,10 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, File, LoaderCircle, X } from "lucide-react";
+import { resolveMimeType, type PreviewFile } from "../utils/filePreview";
 
-export interface PreviewFile {
-  id: string;
-  original_name: string;
-  mime_type: string | null;
-  size_bytes: number;
-  loadBlob: () => Promise<Blob>;
-}
-
-const EXTENSION_TYPES: Record<string, string> = {
-  pdf: "application/pdf",
-  txt: "text/plain",
-  csv: "text/csv",
-  json: "application/json",
-  md: "text/markdown",
-  html: "text/html",
-  htm: "text/html",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  ogg: "audio/ogg",
-  mp4: "video/mp4",
-  webm: "video/webm",
-  mov: "video/quicktime",
-};
-
-function resolveMimeType(file: PreviewFile): string {
-  const reported = file.mime_type?.toLowerCase().split(";")[0].trim();
-  if (reported && reported !== "application/octet-stream") return reported;
-  const extension = file.original_name.split(".").pop()?.toLowerCase() ?? "";
-  return EXTENSION_TYPES[extension] ?? reported ?? "application/octet-stream";
-}
-
-export function canPreviewFile(file: Pick<PreviewFile, "original_name" | "mime_type">): boolean {
-  const mime = resolveMimeType({ ...file, id: "", size_bytes: 0, loadBlob: async () => new Blob() });
-  return mime === "application/pdf"
-    || mime.startsWith("image/")
-    || mime.startsWith("audio/")
-    || mime.startsWith("video/")
-    || mime.startsWith("text/")
-    || mime === "application/json"
-    || mime === "application/xml";
+interface FilePreviewDialogProps {
+  file: PreviewFile;
+  onClose: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -56,11 +14,6 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 ** index).toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
-interface FilePreviewDialogProps {
-  file: PreviewFile;
-  onClose: () => void;
-}
-
 export default function FilePreviewDialog({ file, onClose }: FilePreviewDialogProps) {
   const [objectUrl, setObjectUrl] = useState("");
   const [textContent, setTextContent] = useState("");
@@ -68,12 +21,14 @@ export default function FilePreviewDialog({ file, onClose }: FilePreviewDialogPr
   const [error, setError] = useState("");
   const mimeType = resolveMimeType(file);
   const isText = mimeType.startsWith("text/") || mimeType === "application/json" || mimeType === "application/xml";
+  const fileId = file.id;
+  const loadBlob = file.loadBlob;
 
   useEffect(() => {
     let cancelled = false;
     let createdUrl = "";
 
-    void file.loadBlob().then(async (downloadedBlob) => {
+    void loadBlob().then(async (downloadedBlob) => {
       if (cancelled) return;
       const typedBlob = downloadedBlob.type && downloadedBlob.type !== "application/octet-stream"
         ? downloadedBlob
@@ -95,7 +50,7 @@ export default function FilePreviewDialog({ file, onClose }: FilePreviewDialogPr
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [file.id, file.loadBlob, isText, mimeType]);
+  }, [fileId, loadBlob, isText, mimeType]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
