@@ -74,7 +74,7 @@ def _active_share(db: Session, token: str) -> tuple[FileShare, StoredFile]:
 )
 def create_file_share(
     file_id: UUID,
-    data: ShareCreateRequest,
+    data: ShareCreateRequest = ShareCreateRequest(),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
