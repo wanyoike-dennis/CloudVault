@@ -735,7 +735,6 @@ export default function DashboardPage() {
                       </>
                     )}
                     <button type="button" onClick={() => { setSelectedFileIds(new Set()); setSelectedFolderIds(new Set()); }} disabled={isBusy} aria-label="Clear selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
-                    <button type="button" onClick={() => { setSelectedFolderIds(new Set()); setSelectedFolderIds(new Set()); }} disabled={isBusy} aria-label="Clear selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
                       <X size={15} />
                     </button>
                   </>
