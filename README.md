@@ -72,7 +72,7 @@ Work through these phases in order. A later phase does not replace or expand the
 - [x] Protect authenticated endpoints.
 - [x] Enforce authenticated-user ownership and access checks in backend operations.
 
-### Phase 4 — File management **(current phase)**
+### Phase 4 — File management **(completed)**
 
 Complete and test the core file workflow before starting sharing or versioning:
 
@@ -83,26 +83,31 @@ Complete and test the core file workflow before starting sharing or versioning:
 - [x] Soft deletion.
 - [x] Recycle-bin listing.
 - [x] Restore deleted files.
-- [ ] Verify permanent deletion end to end, including database metadata and the corresponding private stored object.
-- [ ] Complete frontend integration for file and folder management, including the recycle-bin workflow.
-- [ ] Run backend tests and manually verify the relevant API workflows through the API documentation interface.
-- [ ] Confirm ownership isolation, error handling, and storage consistency across the complete workflow.
+- [x] Verify permanent deletion end to end, including database metadata and the corresponding private stored object.
+- [x] Complete frontend integration for file and folder management, including the recycle-bin workflow.
+- [x] Run backend tests and manually verify the relevant API workflows through the API documentation interface.
+- [x] Confirm ownership isolation, error handling, and storage consistency across the complete workflow.
 
 The checklist records the current implementation direction, not permission to skip testing. Mark work complete only after it has been implemented and verified.
 
-### Phase 5 — Sharing and collaboration
+### Phase 5 — Sharing and collaboration **(completed)**
 
 Start this phase only after Phase 4 is complete and verified:
 
-- [ ] Create secure file-sharing links.
-- [ ] Support read permissions.
-- [ ] Allow sharing links to be revoked.
-- [ ] Support optional link expiry.
-- [ ] Store sharing tokens as hashes and validate access securely.
+- [x] Create secure file-sharing links.
+- [x] Support read permissions.
+- [x] Allow sharing links to be revoked.
+- [x] Support optional link expiry.
+- [x] Store sharing tokens as hashes and validate access securely.
 
-### Phase 6 — File versioning (deferred)
+### Phase 6 — File versioning **(current phase)**
 
-File versioning is intentionally postponed until after the core file-management workflow and sharing phase. Do not add versioning as part of the current file-management work.
+- [ ] Preserve the initial upload as version 1 and migrate existing files into version history.
+- [ ] Upload new versions while retaining previous file contents.
+- [ ] List and download historical versions.
+- [ ] Restore an older version as a new latest version without overwriting history.
+- [ ] Enforce file ownership for every version operation and record version activity.
+- [ ] Remove all stored version objects when a file is permanently deleted.
 
 ## GitHub and implementation workflow
 
@@ -120,7 +125,7 @@ Follow this workflow for project changes:
 ## Scope control
 
 - The phase order above is deliberate: **Foundation → Database architecture → Authentication/security → File management → Sharing/collaboration → File versioning**.
-- The current priority is finishing Phase 4. Do not divert into Phase 5 or Phase 6 while Phase 4 remains incomplete.
+- The current priority is Phase 6 — File versioning. Keep changes within this phase and preserve the established architecture.
 - Do not introduce a replacement database, backend framework, frontend framework, or storage provider as an unapproved redesign.
 - Do not add unrelated features or alter agreed requirements just because they appear convenient during implementation.
 - If a genuine technical issue requires changing an agreed decision, explain the issue and obtain approval before changing the plan or implementation direction.
