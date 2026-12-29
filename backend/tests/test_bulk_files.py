@@ -34,7 +34,7 @@ class BulkFileRouteTests(TestCase):
     def test_bulk_move_updates_folder_and_records_activity(self, get_files):
         destination_id = uuid4()
         get_files.return_value = [self.file]
-        self.db.scalar.return_value = SimpleNamespace(id=destination_id, owner_id=self.user.id)
+        self.db.scalar.return_value = SimpleNamespace(id=destination_id, owner_id=self.user.id, parent_id=None)
 
         result = bulk_move_files(
             BulkMoveRequest(file_ids=[self.file.id], destination_folder_id=destination_id),
@@ -42,7 +42,7 @@ class BulkFileRouteTests(TestCase):
             self.user,
         )
 
-        self.assertEqual(result, {"updated_count": 1})
+        self.assertEqual(result, {"updated_count": 1, "files_moved": 1, "folders_moved": 0})
         self.assertEqual(self.file.folder_id, destination_id)
         self.db.commit.assert_called_once()
         activity = self.db.add.call_args.args[0]
