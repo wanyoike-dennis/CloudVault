@@ -109,6 +109,7 @@ export default function DashboardPage() {
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [selectedFileIds, setSelectedFileIds] = useState<Set<string>>(new Set());
   const [selectedFolderIds, setSelectedFolderIds] = useState<Set<string>>(new Set());
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false);
   const [moveFolders, setMoveFolders] = useState<CloudFolder[]>([]);
   const [destinationFolderId, setDestinationFolderId] = useState("");
@@ -296,6 +297,7 @@ export default function DashboardPage() {
   const openFolder = (folder: CloudFolder) => {
     setSelectedFileIds(new Set());
     setSelectedFolderIds(new Set());
+    setIsSelectionMode(false);
     setIsLoading(true);
     setView("files");
     setBreadcrumbs((current) => [...current, { id: folder.id, name: folder.name }]);
@@ -682,22 +684,29 @@ export default function DashboardPage() {
                 <h2 className="text-sm font-semibold text-slate-200">{view === "recycle" ? "Deleted files" : view === "starred" ? "Starred files" : view === "recent" ? "Recently modified" : view === "shared" ? "Files shared with you" : view === "search" ? "Search matches" : "All items"}</h2>
                 <p className="mt-1 text-xs text-slate-500">{`${(view === "shared" ? sharedFiles.length : folders.length + files.length)} items`}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsLoading(true);
-                  void loadWorkspace();
-                }}
-                disabled={isLoading || isBusy}
-                aria-label="Refresh files"
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-white/[0.05] hover:text-white disabled:opacity-50"
-              >
-                <RotateCcw size={16} />
-              </button>
+              <div className="flex items-center gap-2">
+                {files.length + folders.length > 0 && view !== "shared" && !isSelectionMode && (
+                  <button type="button" onClick={() => setIsSelectionMode(true)} disabled={isBusy || isLoading} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.05] hover:text-white disabled:opacity-50">
+                    Select
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsLoading(true);
+                    void loadWorkspace();
+                  }}
+                  disabled={isLoading || isBusy}
+                  aria-label="Refresh files"
+                  className="rounded-lg p-2 text-slate-400 transition hover:bg-white/[0.05] hover:text-white disabled:opacity-50"
+                >
+                  <RotateCcw size={16} />
+                </button>
+              </div>
             </div>
 
 
-            {files.length + folders.length > 0 && view !== "shared" && (
+            {files.length + folders.length > 0 && view !== "shared" && isSelectionMode && (
               <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] bg-[#0d1524] px-4 py-3 sm:px-5">
                 <label className="mr-2 inline-flex items-center gap-2 text-xs font-medium text-slate-300">
                   <input
@@ -734,7 +743,7 @@ export default function DashboardPage() {
                         </button>}
                       </>
                     )}
-                    <button type="button" onClick={() => { setSelectedFileIds(new Set()); setSelectedFolderIds(new Set()); }} disabled={isBusy} aria-label="Clear selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
+                    <button type="button" onClick={() => { setSelectedFileIds(new Set()); setSelectedFolderIds(new Set()); setIsSelectionMode(false); }} disabled={isBusy} aria-label="Cancel selection" title="Cancel selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
                       <X size={15} />
                     </button>
                   </>
@@ -793,7 +802,7 @@ export default function DashboardPage() {
                   {folders.map((folder) => (
                     <div key={folder.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_170px_150px] md:gap-4">
                       <div className="flex min-w-0 items-center gap-3">
-                      <input type="checkbox" checked={selectedFolderIds.has(folder.id)} onChange={() => toggleFolderSelection(folder.id)} disabled={isBusy} aria-label={`Select folder ${folder.name}`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />
+                      {isSelectionMode && <input type="checkbox" checked={selectedFolderIds.has(folder.id)} onChange={() => toggleFolderSelection(folder.id)} disabled={isBusy} aria-label={`Select folder ${folder.name}`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />}
                       <button type="button" onClick={() => openFolder(folder)} className="flex min-w-0 items-center gap-3 text-left">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-400/10 text-amber-200"><Folder size={18} /></span>
                         <span className="min-w-0">
@@ -812,7 +821,7 @@ export default function DashboardPage() {
                   {files.map((file) => (
                     <div key={file.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_170px_150px] md:gap-4">
                       <div className="flex min-w-0 items-center gap-3">
-                        <input type="checkbox" checked={selectedFileIds.has(file.id)} onChange={() => toggleFileSelection(file.id)} disabled={isBusy} aria-label={`Select ${file.original_name}`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />
+                        {isSelectionMode && <input type="checkbox" checked={selectedFileIds.has(file.id)} onChange={() => toggleFileSelection(file.id)} disabled={isBusy} aria-label={`Select ${file.original_name}`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />}
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-400/10 text-indigo-200"><File size={18} /></span>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-slate-200 group-hover:text-white">{file.original_name}</p>
