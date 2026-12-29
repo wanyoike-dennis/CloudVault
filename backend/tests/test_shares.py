@@ -10,6 +10,7 @@ from app.api.routes.shares import (
     _active_share,
     _hash_token,
     create_file_share,
+    get_shared_file,
     revoke_file_share,
 )
 from app.schemas.share import ShareCreateRequest
@@ -65,6 +66,69 @@ class ShareTokenTests(TestCase):
             _active_share(db, "a-valid-long-share-token")
 
         self.assertEqual(error.exception.status_code, 404)
+
+    def test_non_view_permission_is_rejected(self):
+        share = SimpleNamespace(
+            token_hash=_hash_token("a-valid-long-share-token"),
+            permission="edit",
+            revoked_at=None,
+            expires_at=None,
+            file_id=uuid4(),
+        )
+        db = MagicMock()
+        db.scalar.return_value = share
+
+        with self.assertRaises(HTTPException) as error:
+            _active_share(db, "a-valid-long-share-token")
+
+        self.assertEqual(error.exception.status_code, 404)
+        self.assertEqual(db.scalar.call_count, 1)
+
+    def test_active_share_returns_only_public_file_metadata(self):
+        token = "a-valid-long-share-token"
+        share = SimpleNamespace(
+            token_hash=_hash_token(token),
+            permission="view",
+            revoked_at=None,
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+            file_id=uuid4(),
+        )
+        stored_file = SimpleNamespace(
+            id=share.file_id,
+            original_name="shared-report.pdf",
+            mime_type="application/pdf",
+            size_bytes=2048,
+            created_at=datetime.now(timezone.utc),
+            deleted_at=None,
+        )
+        db = MagicMock()
+        db.scalar.side_effect = [share, stored_file]
+
+        result = get_shared_file(token, db)
+
+        self.assertEqual(result.original_name, "shared-report.pdf")
+        self.assertEqual(result.size_bytes, 2048)
+        self.assertEqual(result.download_url, f"/api/v1/shares/{token}/download")
+        self.assertFalse(hasattr(result, "owner_id"))
+        self.assertFalse(hasattr(result, "storage_key"))
+
+    def test_active_share_rejects_file_that_has_been_deleted(self):
+        token = "a-valid-long-share-token"
+        share = SimpleNamespace(
+            token_hash=_hash_token(token),
+            permission="view",
+            revoked_at=None,
+            expires_at=None,
+            file_id=uuid4(),
+        )
+        db = MagicMock()
+        db.scalar.side_effect = [share, None]
+
+        with self.assertRaises(HTTPException) as error:
+            _active_share(db, token)
+
+        self.assertEqual(error.exception.status_code, 404)
+        self.assertEqual(db.scalar.call_count, 2)
 
     @patch("app.api.routes.shares._owned_active_file")
     @patch("app.api.routes.shares.settings")
