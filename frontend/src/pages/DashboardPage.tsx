@@ -743,11 +743,11 @@ export default function DashboardPage() {
                         </button>}
                       </>
                     )}
-                    <button type="button" onClick={() => { setSelectedFileIds(new Set()); setSelectedFolderIds(new Set()); setIsSelectionMode(false); }} disabled={isBusy} aria-label="Cancel selection" title="Cancel selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
-                      <X size={15} />
-                    </button>
                   </>
                 )}
+                <button type="button" onClick={() => { setSelectedFileIds(new Set()); setSelectedFolderIds(new Set()); setIsSelectionMode(false); }} disabled={isBusy} aria-label="Cancel selection" title="Cancel selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
+                  <X size={15} />
+                </button>
               </div>
             )}
 
