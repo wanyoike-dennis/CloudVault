@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ChangeEv
 import axios from "axios";
 import {
   ArrowDownToLine,
+  Download,
+  FolderInput,
+  X,
   ChevronRight,
   Cloud,
   File,
@@ -29,6 +32,12 @@ import FilePreviewDialog from "../components/FilePreviewDialog";
 import { canPreviewFile, type PreviewFile } from "../utils/filePreview";
 import {
   createFolder,
+  bulkDeleteFiles,
+  bulkMoveFiles,
+  bulkPermanentlyDeleteFiles,
+  bulkRestoreFiles,
+  downloadFilesArchive,
+  listAllFolders,
   downloadFile,
   getStorageUsage,
   listFiles,
@@ -98,6 +107,12 @@ export default function DashboardPage() {
   const [sharingFile, setSharingFile] = useState<StoredFile | null>(null);
   const [versioningFile, setVersioningFile] = useState<StoredFile | null>(null);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
+  const [selectedFileIds, setSelectedFileIds] = useState<Set<string>>(new Set());
+  const [selectedFolderIds, setSelectedFolderIds] = useState<Set<string>>(new Set());
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false);
+  const [moveFolders, setMoveFolders] = useState<CloudFolder[]>([]);
+  const [destinationFolderId, setDestinationFolderId] = useState("");
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -280,17 +295,26 @@ export default function DashboardPage() {
   };
 
   const openFolder = (folder: CloudFolder) => {
+    setSelectedFileIds(new Set());
+    setSelectedFolderIds(new Set());
+    setIsSelectionMode(false);
     setIsLoading(true);
     setView("files");
     setBreadcrumbs((current) => [...current, { id: folder.id, name: folder.name }]);
   };
 
   const navigateToBreadcrumb = (index: number) => {
+    setSelectedFileIds(new Set());
+    setSelectedFolderIds(new Set());
+    setIsSelectionMode(false);
     setIsLoading(true);
     setBreadcrumbs((current) => current.slice(0, index + 1));
   };
 
   const changeView = (nextView: WorkspaceView) => {
+    setSelectedFileIds(new Set());
+    setSelectedFolderIds(new Set());
+    setIsSelectionMode(false);
     setIsLoading(true);
     setView(nextView);
     setNotice("");
@@ -298,9 +322,176 @@ export default function DashboardPage() {
     if (nextView === "files") setBreadcrumbs([{ id: null, name: "My files" }]);
   };
 
+
+  const selectedItemCount = selectedFileIds.size + selectedFolderIds.size;
+  const allItemsSelected = files.length + folders.length > 0
+    && files.every((file) => selectedFileIds.has(file.id))
+    && folders.every((folder) => selectedFolderIds.has(folder.id));
+
+  const toggleFileSelection = (fileId: string) => {
+    setSelectedFileIds((current) => {
+      const next = new Set(current);
+      if (next.has(fileId)) next.delete(fileId);
+      else next.add(fileId);
+      return next;
+    });
+  };
+
+  const toggleFolderSelection = (folderId: string) => {
+    setSelectedFolderIds((current) => {
+      const next = new Set(current);
+      if (next.has(folderId)) next.delete(folderId);
+      else next.add(folderId);
+      return next;
+    });
+  };
+
+  const toggleAllItems = () => {
+    if (allItemsSelected) {
+      setSelectedFileIds(new Set());
+      setSelectedFolderIds(new Set());
+    } else {
+      setSelectedFileIds(new Set(files.map((file) => file.id)));
+      setSelectedFolderIds(new Set(folders.map((folder) => folder.id)));
+    }
+  };
+
+  const handleBulkDownload = async () => {
+    const fileIds = [...selectedFileIds];
+    if (fileIds.length === 0) return;
+    setIsBusy(true);
+    setError("");
+    try {
+      const blob = await downloadFilesArchive(fileIds);
+      const objectUrl = window.URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = "cloudvault-files.zip";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+      setNotice(`${fileIds.length} files downloaded as a ZIP archive.`);
+    } catch (actionError) {
+      setError(getErrorMessage(actionError));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const openBulkMoveDialog = async () => {
+    setIsBusy(true);
+    setError("");
+    try {
+      setMoveFolders(await listAllFolders());
+      setDestinationFolderId("");
+      setIsMoveDialogOpen(true);
+    } catch (actionError) {
+      setError(getErrorMessage(actionError));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleBulkMove = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const fileIds = [...selectedFileIds];
+    const folderIds = [...selectedFolderIds];
+    if (fileIds.length + folderIds.length === 0) return;
+    setIsBusy(true);
+    setError("");
+    try {
+      await bulkMoveFiles(fileIds, destinationFolderId || null, folderIds);
+      setNotice(`${fileIds.length + folderIds.length} selected items moved successfully.`);
+      setSelectedFileIds(new Set());
+      setSelectedFolderIds(new Set());
+      setIsSelectionMode(false);
+      setIsMoveDialogOpen(false);
+      await loadWorkspace();
+    } catch (actionError) {
+      setError(getErrorMessage(actionError));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    const fileIds = [...selectedFileIds];
+    if (fileIds.length === 0) return;
+    if (!window.confirm(`Move ${fileIds.length} selected files to the recycle bin?`)) return;
+    setIsBusy(true);
+    setError("");
+    try {
+      await bulkDeleteFiles(fileIds);
+      setNotice(`${fileIds.length} files moved to the recycle bin.`);
+      setSelectedFileIds(new Set());
+      setSelectedFolderIds(new Set());
+      setIsSelectionMode(false);
+      await loadWorkspace();
+    } catch (actionError) {
+      setError(getErrorMessage(actionError));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleBulkRestore = async () => {
+    const fileIds = [...selectedFileIds];
+    if (fileIds.length === 0) return;
+    setIsBusy(true);
+    setError("");
+    try {
+      await bulkRestoreFiles(fileIds);
+      setNotice(`${fileIds.length} files restored.`);
+      setSelectedFileIds(new Set());
+      setSelectedFolderIds(new Set());
+      setIsSelectionMode(false);
+      await loadWorkspace();
+    } catch (actionError) {
+      setError(getErrorMessage(actionError));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleBulkPermanentDelete = async () => {
+    const fileIds = [...selectedFileIds];
+    if (fileIds.length === 0) return;
+    if (!window.confirm(`Permanently delete ${fileIds.length} selected files? This cannot be undone.`)) return;
+    setIsBusy(true);
+    setError("");
+    try {
+      await bulkPermanentlyDeleteFiles(fileIds);
+      setNotice(`${fileIds.length} files permanently deleted.`);
+      setSelectedFileIds(new Set());
+      setSelectedFolderIds(new Set());
+      setIsSelectionMode(false);
+      await loadWorkspace();
+    } catch (actionError) {
+      setError(getErrorMessage(actionError));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const getFolderPath = (folder: CloudFolder): string => {
+    const names = [folder.name];
+    let parentId = folder.parent_id;
+    while (parentId) {
+      const parent = moveFolders.find((item) => item.id === parentId);
+      if (!parent) break;
+      names.unshift(parent.name);
+      parentId = parent.parent_id;
+    }
+    return names.join(" / ");
+  };
+
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!searchQuery.trim()) return;
+    setSelectedFileIds(new Set());
+    setSelectedFolderIds(new Set());
+    setIsSelectionMode(false);
     setIsLoading(true);
     setView("search");
     setNotice("");
@@ -500,19 +691,72 @@ export default function DashboardPage() {
                 <h2 className="text-sm font-semibold text-slate-200">{view === "recycle" ? "Deleted files" : view === "starred" ? "Starred files" : view === "recent" ? "Recently modified" : view === "shared" ? "Files shared with you" : view === "search" ? "Search matches" : "All items"}</h2>
                 <p className="mt-1 text-xs text-slate-500">{`${(view === "shared" ? sharedFiles.length : folders.length + files.length)} items`}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsLoading(true);
-                  void loadWorkspace();
-                }}
-                disabled={isLoading || isBusy}
-                aria-label="Refresh files"
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-white/[0.05] hover:text-white disabled:opacity-50"
-              >
-                <RotateCcw size={16} />
-              </button>
+              <div className="flex items-center gap-2">
+                {files.length + folders.length > 0 && view !== "shared" && !isSelectionMode && (
+                  <button type="button" onClick={() => setIsSelectionMode(true)} disabled={isBusy || isLoading} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.05] hover:text-white disabled:opacity-50">
+                    Select
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsLoading(true);
+                    void loadWorkspace();
+                  }}
+                  disabled={isLoading || isBusy}
+                  aria-label="Refresh files"
+                  className="rounded-lg p-2 text-slate-400 transition hover:bg-white/[0.05] hover:text-white disabled:opacity-50"
+                >
+                  <RotateCcw size={16} />
+                </button>
+              </div>
             </div>
+
+
+            {files.length + folders.length > 0 && view !== "shared" && isSelectionMode && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] bg-[#0d1524] px-4 py-3 sm:px-5">
+                <label className="mr-2 inline-flex items-center gap-2 text-xs font-medium text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={allItemsSelected}
+                    onChange={toggleAllItems}
+                    disabled={isBusy}
+                    className="h-4 w-4 rounded border-white/20 bg-[#0b1220] accent-indigo-500"
+                  />
+                  Select all
+                </label>
+                <span className="mr-auto text-xs text-slate-500">{selectedItemCount} selected</span>
+                {selectedItemCount > 0 && (
+                  <>
+                    {view === "recycle" ? (
+                      <>
+                        <button type="button" onClick={() => void handleBulkRestore()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/20 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-400/10 disabled:opacity-50">
+                          <RotateCcw size={14} /> Restore
+                        </button>
+                        <button type="button" onClick={() => void handleBulkPermanentDelete()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/20 px-3 py-2 text-xs font-medium text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">
+                          <Trash2 size={14} /> Delete permanently
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        {selectedFileIds.size > 0 && <button type="button" onClick={() => void handleBulkDownload()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.06] disabled:opacity-50">
+                          <Download size={14} /> Download files
+                        </button>}
+                        <button type="button" onClick={() => void openBulkMoveDialog()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.06] disabled:opacity-50">
+                          <FolderInput size={14} /> Move
+                        </button>
+                        {selectedFileIds.size > 0 && selectedFolderIds.size === 0 && <button type="button" onClick={() => void handleBulkDelete()} disabled={isBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/20 px-3 py-2 text-xs font-medium text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">
+                          <Trash2 size={14} /> Move to bin
+                        </button>}
+                      </>
+                    )}
+                  </>
+                )}
+                <button type="button" onClick={() => { setSelectedFileIds(new Set()); setSelectedFolderIds(new Set()); setIsSelectionMode(false); }} disabled={isBusy} aria-label="Cancel selection" title="Cancel selection" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
+                  <X size={15} />
+                </button>
+              </div>
+            )}
 
             {isLoading ? (
               <div className="flex items-center justify-center gap-3 px-6 py-16 text-sm text-slate-400">
@@ -564,6 +808,8 @@ export default function DashboardPage() {
                 <div className="divide-y divide-white/[0.05]">
                   {folders.map((folder) => (
                     <div key={folder.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_170px_150px] md:gap-4">
+                      <div className="flex min-w-0 items-center gap-3">
+                      {isSelectionMode && <input type="checkbox" checked={selectedFolderIds.has(folder.id)} onChange={() => toggleFolderSelection(folder.id)} disabled={isBusy} aria-label={`Select folder ${folder.name}`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />}
                       <button type="button" onClick={() => openFolder(folder)} className="flex min-w-0 items-center gap-3 text-left">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-400/10 text-amber-200"><Folder size={18} /></span>
                         <span className="min-w-0">
@@ -571,6 +817,7 @@ export default function DashboardPage() {
                           <span className="mt-0.5 block text-xs text-slate-500 md:hidden">Folder · {formatDate(folder.updated_at)}</span>
                         </span>
                       </button>
+                    </div>
                       <span className="hidden text-xs text-slate-500 md:block">—</span>
                       <span className="hidden text-xs text-slate-400 md:block">{formatDate(folder.updated_at)}</span>
                       <span className="flex justify-end">
@@ -581,6 +828,7 @@ export default function DashboardPage() {
                   {files.map((file) => (
                     <div key={file.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.025] sm:px-5 md:grid-cols-[minmax(0,1fr)_130px_170px_150px] md:gap-4">
                       <div className="flex min-w-0 items-center gap-3">
+                        {isSelectionMode && <input type="checkbox" checked={selectedFileIds.has(file.id)} onChange={() => toggleFileSelection(file.id)} disabled={isBusy} aria-label={`Select ${file.original_name}`} className="h-4 w-4 shrink-0 rounded border-white/20 bg-[#0b1220] accent-indigo-500" />}
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-400/10 text-indigo-200"><File size={18} /></span>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-slate-200 group-hover:text-white">{file.original_name}</p>
@@ -615,6 +863,32 @@ export default function DashboardPage() {
           <p className="mt-4 text-center text-[11px] text-slate-600">Your files are private and only visible to your account.</p>
         </section>
       </div>
+
+      {isMoveDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm" onClick={() => setIsMoveDialogOpen(false)}>
+          <form onSubmit={handleBulkMove} role="dialog" aria-modal="true" aria-labelledby="bulk-move-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-2xl border border-white/10 bg-[#101827] p-5 shadow-2xl">
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="bulk-move-title" className="text-base font-semibold text-white">Move selected files</h2>
+                <p className="mt-1 text-xs text-slate-400">Choose a destination for {selectedItemCount} selected items.</p>
+              </div>
+              <button type="button" onClick={() => setIsMoveDialogOpen(false)} aria-label="Close move dialog" className="rounded-lg p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-white"><X size={18} /></button>
+            </div>
+            <label htmlFor="bulk-destination-folder" className="mb-2 block text-xs font-medium text-slate-300">Destination</label>
+            <select id="bulk-destination-folder" value={destinationFolderId} onChange={(event) => setDestinationFolderId(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-400/60">
+              <option value="">My files (root)</option>
+              {moveFolders.map((folder) => (
+                <option key={folder.id} value={folder.id}>{getFolderPath(folder)}</option>
+              ))}
+            </select>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setIsMoveDialogOpen(false)} className="rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-white/[0.05] hover:text-white">Cancel</button>
+              <button type="submit" disabled={isBusy || selectedItemCount === 0} className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-400 disabled:opacity-50">Move items</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {previewFile && <FilePreviewDialog file={previewFile} onClose={() => setPreviewFile(null)} />}
       {sharingFile && (
         <ShareDialog

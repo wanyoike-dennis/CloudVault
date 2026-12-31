@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.auth import router as auth_router
+from app.api.routes.bulk_files import router as bulk_files_router
 from app.api.routes.files import router as files_router
 from app.api.routes.folders import router as folders_router
 from app.api.routes.shares import files_router as file_shares_router
@@ -28,6 +29,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(bulk_files_router, prefix="/api/v1")
 app.include_router(files_router, prefix="/api/v1")
 app.include_router(file_shares_router, prefix="/api/v1")
 app.include_router(shares_router, prefix="/api/v1")

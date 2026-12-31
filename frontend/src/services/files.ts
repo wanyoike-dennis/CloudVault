@@ -260,3 +260,48 @@ export async function downloadSharedWithMe(shareId: string): Promise<Blob> {
   });
   return response.data;
 }
+
+
+export async function listAllFolders(): Promise<Folder[]> {
+  const folders: Folder[] = [];
+  const visit = async (parentId: string | null): Promise<void> => {
+    const children = await listFolders(parentId);
+    folders.push(...children);
+    await Promise.all(children.map((folder) => visit(folder.id)));
+  };
+  await visit(null);
+  return folders;
+}
+
+export async function bulkMoveFiles(
+  fileIds: string[],
+  destinationFolderId: string | null,
+  folderIds: string[] = [],
+): Promise<void> {
+  await api.post("/files/bulk/move", {
+    file_ids: fileIds,
+    folder_ids: folderIds,
+    destination_folder_id: destinationFolderId,
+  });
+}
+
+export async function bulkDeleteFiles(fileIds: string[]): Promise<void> {
+  await api.post("/files/bulk/delete", { file_ids: fileIds });
+}
+
+export async function bulkRestoreFiles(fileIds: string[]): Promise<void> {
+  await api.post("/files/bulk/restore", { file_ids: fileIds });
+}
+
+export async function bulkPermanentlyDeleteFiles(fileIds: string[]): Promise<void> {
+  await api.post("/files/bulk/permanent", { file_ids: fileIds });
+}
+
+export async function downloadFilesArchive(fileIds: string[]): Promise<Blob> {
+  const response = await api.post<Blob>(
+    "/files/bulk/download",
+    { file_ids: fileIds },
+    { responseType: "blob" },
+  );
+  return response.data;
+}
